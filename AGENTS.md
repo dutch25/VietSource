@@ -22,6 +22,7 @@ This is a **Paperback** iOS extension supporting **Vietnamese manga sources**:
 - **allporncomic.com** - `AllPornComic`
 - **hoaphunglieunguyen.com** - `HoaPhungLieuNguyen`
 - **vietmanhwa.org** - `VietManhwa`
+- **batcave.biz** - `BatCave`
 
 Users can browse, search, and read manga from these sites through the Paperback app.
 
@@ -54,7 +55,8 @@ dutch-extension/
 │   ├── EightMuses/
 │   ├── AllPornComic/
 │   ├── HoaPhungLieuNguyen/
-│   └── VietManhwa/
+│   ├── VietManhwa/
+│   └── BatCave/
 ├── bundles/                      ← Built extension (auto-generated)
 ├── package.json                  ← Dependencies and scripts
 ├── tsconfig.json                  ← TypeScript config
@@ -400,6 +402,33 @@ dutch-extension/
 
 ### In-App Manual Domain Update
 - Supports `SETTINGS_UI`: User can change base URL inside Paperback via **Settings -> Sources -> VietManhwa -> Cài đặt nguồn -> URL cơ sở**.
+
+---
+
+# Source: BatCave
+
+**Website**: https://batcave.biz
+
+### SourceInfo
+- **Version**: 1.0.0
+- **Author**: Dutch25
+- **Content Rating**: EVERYONE
+- **Intents**: MANGA_CHAPTERS | HOMEPAGE_SECTIONS | SETTINGS_UI | CLOUDFLARE_BYPASS_REQUIRED
+
+### URL Patterns
+- Homepage: `https://batcave.biz/`
+- Comic List: `https://batcave.biz/comix/`
+- Manga: `https://batcave.biz/{mangaId}`
+- Chapter API: `POST https://batcave.biz/engine/ajax/controller.php?mod=api&action=reader/getChapterData`
+- Search: `https://batcave.biz/search/{keyword}/` & `POST https://batcave.biz/ComicList/.../`
+
+### Homepage Sections
+1. **Popular Comics**: `POST https://batcave.biz/comix/` (`dlenewssortby=rating`)
+2. **Most Viewed**: `POST https://batcave.biz/comix/` (`dlenewssortby=news_read`)
+3. **Latest Releases**: `https://batcave.biz/`
+
+### In-App Manual Domain Update
+- Supports `SETTINGS_UI`: User can change base URL inside Paperback via **Settings -> Sources -> BatCave -> Cài đặt nguồn -> URL cơ sở**.
 
 ---
 
