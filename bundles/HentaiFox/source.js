@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const HentaiFoxParser_1 = require("./HentaiFoxParser");
 const HentaiFoxSetting_1 = require("./HentaiFoxSetting");
 exports.HentaiFoxInfo = {
-    version: '1.0.2',
+    version: '1.0.3',
     name: 'HentaiFox',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -508,11 +508,11 @@ class HentaiFox extends types_1.Source {
             { slug: 'fate-grand-order', title: 'Popular Parody: Fate/Grand Order' },
             { slug: 'blue-archive', title: 'Popular Parody: Blue Archive' },
             { slug: 'genshin-impact', title: 'Popular Parody: Genshin Impact' },
-            { slug: 'naruto-hentai', title: 'Popular Parody: Naruto' },
-            { slug: 'one-piece-hentai', title: 'Popular Parody: One Piece' },
-            { slug: 'pokemon-xxx', title: 'Popular Parody: Pokemon' },
-            { slug: 'dragon-ball-z-hentai', title: 'Popular Parody: Dragon Ball Z' },
-            { slug: 'my-hero-academia-hentai', title: 'Popular Parody: My Hero Academia' },
+            { slug: 'naruto', title: 'Popular Parody: Naruto' },
+            { slug: 'one-piece', title: 'Popular Parody: One Piece' },
+            { slug: 'pokemon', title: 'Popular Parody: Pokemon' },
+            { slug: 'dragon-ball-z', title: 'Popular Parody: Dragon Ball Z' },
+            { slug: 'my-hero-academia', title: 'Popular Parody: My Hero Academia' },
             { slug: 'azur-lane', title: 'Popular Parody: Azur Lane' },
             { slug: 'hololive', title: 'Popular Parody: Hololive' },
             { slug: 'touhou-project', title: 'Popular Parody: Touhou Project' },
