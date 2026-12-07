@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const HentaiFoxParser_1 = require("./HentaiFoxParser");
 const HentaiFoxSetting_1 = require("./HentaiFoxSetting");
 exports.HentaiFoxInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'HentaiFox',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -544,33 +544,75 @@ class HentaiFox extends types_1.Source {
         const response = await this.requestManager.schedule(request, 1);
         return this.cheerio.load(response.data);
     }
+    async fetchSidebar(baseUrl, type, csrfToken) {
+        const request = App.createRequest({
+            url: `${baseUrl}/includes/sidebar.php`,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Origin': baseUrl,
+                ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+            },
+            data: `type=${encodeURIComponent(type)}`,
+        });
+        const response = await this.requestManager.schedule(request, 1);
+        return this.cheerio.load(response.data);
+    }
     async getHomePageSections(sectionCallback) {
         const baseUrl = await this.getBaseUrl();
         const sections = [
-            { id: 'latest', title: 'Latest', url: `${baseUrl}/` },
-            { id: 'popular', title: 'Popular Doujinshi', url: `${baseUrl}/category/doujinshi/popular/` },
-            { id: 'private1', title: 'Private Section 1', url: `${baseUrl}/tag/anal/popular/` },
-            { id: 'private2', title: 'Private Section 2', url: `${baseUrl}/tag/anal/` },
+            { id: 'latest', title: 'Latest', url: `${baseUrl}/`, more: true },
+            { id: 'popular', title: 'Popular Doujinshi', url: `${baseUrl}/category/doujinshi/popular/`, more: true },
+            { id: 'weekly_top_rated', title: 'Weekly Featured: Top Rated', url: `${baseUrl}/`, more: false },
+            { id: 'weekly_most_fapped', title: 'Weekly Featured: Most Fapped', url: 'sidebar:top_fapped', more: false },
+            { id: 'weekly_top_faved', title: 'Weekly Featured: Top Faved', url: 'sidebar:top_faved', more: false },
+            { id: 'private1', title: 'Private Section 1', url: `${baseUrl}/tag/anal/popular/`, more: true },
+            { id: 'private2', title: 'Private Section 2', url: `${baseUrl}/tag/anal/`, more: true },
             ...this.popularParodies.map((p) => ({
                 id: `parody_${p.slug}`,
                 title: p.title,
                 url: `${baseUrl}/parody/${p.slug}/popular/`,
+                more: true,
             })),
         ];
         const sectionObjs = sections.map((sec) => {
             const obj = App.createHomeSection({
                 id: sec.id,
                 title: sec.title,
-                containsMoreItems: true,
+                containsMoreItems: sec.more,
                 type: types_1.HomeSectionType.singleRowNormal,
             });
             sectionCallback(obj);
             return obj;
         });
+        let $home = null;
+        let csrfToken = '';
         for (let i = 0; i < sections.length; i++) {
+            const sec = sections[i];
             try {
-                const $ = await this.fetchHtml(sections[i].url);
-                sectionObjs[i].items = this.parser.parseGalleryList($, baseUrl).items;
+                if (sec.id === 'latest' || sec.id === 'weekly_top_rated') {
+                    if (!$home) {
+                        $home = await this.fetchHtml(`${baseUrl}/`);
+                        csrfToken = $home('meta[name="csrf-token"]').attr('content') ?? '';
+                    }
+                    sectionObjs[i].items = sec.id === 'latest'
+                        ? this.parser.parseGalleryList($home, baseUrl).items
+                        : this.parser.parseSidebarList($home, baseUrl, '#middle_sidebar a[href*="/gallery/"]');
+                }
+                else if (sec.url.startsWith('sidebar:')) {
+                    if (!$home) {
+                        $home = await this.fetchHtml(`${baseUrl}/`);
+                        csrfToken = $home('meta[name="csrf-token"]').attr('content') ?? '';
+                    }
+                    const sidebarType = sec.url.slice('sidebar:'.length);
+                    const $side = await this.fetchSidebar(baseUrl, sidebarType, csrfToken);
+                    sectionObjs[i].items = this.parser.parseSidebarList($side, baseUrl);
+                }
+                else {
+                    const $ = await this.fetchHtml(sec.url);
+                    sectionObjs[i].items = this.parser.parseGalleryList($, baseUrl).items;
+                }
                 sectionCallback(sectionObjs[i]);
             }
             catch {
@@ -719,6 +761,33 @@ class HentaiFoxParser {
             && !nextItem.hasClass('disabled')
             && (nextItem.find('a').attr('href') ?? '#') !== '#';
         return { items, hasNextPage };
+    }
+    parseSidebarList($, baseUrl, selector = 'a[href*="/gallery/"]') {
+        const items = [];
+        const seen = new Set();
+        $(selector).each((_, el) => {
+            const href = $(el).attr('href') ?? '';
+            const idMatch = href.match(/\/gallery\/(\d+)/);
+            if (!idMatch)
+                return;
+            const mangaId = idMatch[1];
+            if (seen.has(mangaId))
+                return;
+            seen.add(mangaId);
+            const imgEl = $(el).find('img').first();
+            const title = imgEl.attr('alt')?.trim() || $(el).text().trim() || `Gallery ${mangaId}`;
+            let rawImg = imgEl.attr('data-src') || imgEl.attr('src') || '';
+            if (rawImg.startsWith('data:image')) {
+                rawImg = imgEl.attr('data-src') || '';
+            }
+            const image = this.toAbsoluteUrl(rawImg, baseUrl);
+            items.push(App.createPartialSourceManga({
+                mangaId,
+                title,
+                image,
+            }));
+        });
+        return items;
     }
     parseMangaDetails($, mangaId, baseUrl) {
         const title = $('h1').first().text().replace(/\s+/g, ' ').trim() || `Gallery ${mangaId}`;
