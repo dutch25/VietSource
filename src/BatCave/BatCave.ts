@@ -32,7 +32,7 @@ interface ChapterApiResponse {
 }
 
 export const BatCaveInfo: SourceInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'BatCave',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -62,9 +62,10 @@ export class BatCave extends Source implements CloudflareBypassRequestProviding 
         interceptor: {
             interceptRequest: async (request: Request): Promise<Request> => {
                 const baseUrl = await this.getBaseUrl();
+                const hasReferer = Boolean(request.headers?.['referer'] || request.headers?.['Referer']);
                 request.headers = {
                     ...(request.headers ?? {}),
-                    'referer': `${baseUrl}/`,
+                    ...(hasReferer ? {} : { 'referer': `${baseUrl}/` }),
                     'user-agent': await this.requestManager.getDefaultUserAgent(),
                 };
                 return request;
@@ -249,6 +250,8 @@ export class BatCave extends Source implements CloudflareBypassRequestProviding 
             headers: {
                 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
+                'Origin': baseUrl,
+                'Referer': `${baseUrl}/reader/${newsId}/${numericChapId}`,
             },
             data: JSON.stringify({
                 news_id: newsId,

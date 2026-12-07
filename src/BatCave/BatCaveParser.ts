@@ -223,33 +223,68 @@ export class BatCaveParser {
         return isNaN(parsed.getTime()) ? undefined : parsed;
     }
 
+    private extractJsonObject(scriptContent: string, marker: string): string | null {
+        const markerIdx = scriptContent.indexOf(marker);
+        if (markerIdx === -1) return null;
+
+        const eqIdx = scriptContent.indexOf('=', markerIdx + marker.length);
+        if (eqIdx === -1) return null;
+
+        const startBrace = scriptContent.indexOf('{', eqIdx);
+        if (startBrace === -1) return null;
+
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+
+        for (let i = startBrace; i < scriptContent.length; i++) {
+            const ch = scriptContent[i];
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (ch === '\\' && inString) {
+                escaped = true;
+                continue;
+            }
+            if (ch === '"') {
+                inString = !inString;
+                continue;
+            }
+            if (!inString) {
+                if (ch === '{') depth++;
+                else if (ch === '}') {
+                    depth--;
+                    if (depth === 0) {
+                        return scriptContent.slice(startBrace, i + 1);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     parseChapters($: CheerioAPI): Chapter[] {
-        let scriptData = '';
+        let jsonStr: string | null = null;
         $('script').each((_: number, el: any) => {
-            const content = $(el).html() ?? '';
+            if (jsonStr) return;
+            const content = $(el).html() || $(el).text() || '';
             if (content.includes('window.__DATA__')) {
-                scriptData = content;
+                jsonStr = this.extractJsonObject(content, 'window.__DATA__');
             }
         });
 
-        if (!scriptData) {
+        if (!jsonStr) {
             throw new Error('Chapter data (window.__DATA__) not found');
-        }
-
-        const startIdx = scriptData.indexOf('window.__DATA__');
-        const eqIdx = scriptData.indexOf('=', startIdx);
-        let jsonStr = scriptData.slice(eqIdx + 1).trim();
-        const semiIdx = jsonStr.lastIndexOf(';');
-        if (semiIdx !== -1) {
-            jsonStr = jsonStr.slice(0, semiIdx).trim();
         }
 
         const data = JSON.parse(jsonStr) as BatCaveWindowData;
         const list = data.chapters ?? [];
 
         return list.map((chap, idx) => {
-            const chapNum = typeof chap.posi === 'number' && !isNaN(chap.posi)
-                ? chap.posi
+            const parsedPosi = Number(chap.posi);
+            const chapNum = !isNaN(parsedPosi) && chap.posi !== undefined && chap.posi !== null
+                ? parsedPosi
                 : idx + 1;
 
             return App.createChapter({
@@ -263,23 +298,16 @@ export class BatCaveParser {
     }
 
     parseSearchTags($: CheerioAPI): TagSection[] {
-        let scriptData = '';
+        let jsonStr: string | null = null;
         $('script').each((_: number, el: any) => {
-            const content = $(el).html() ?? '';
+            if (jsonStr) return;
+            const content = $(el).html() || $(el).text() || '';
             if (content.includes('window.__XFILTER__')) {
-                scriptData = content;
+                jsonStr = this.extractJsonObject(content, 'window.__XFILTER__');
             }
         });
 
-        if (!scriptData) return [];
-
-        const startIdx = scriptData.indexOf('window.__XFILTER__');
-        const eqIdx = scriptData.indexOf('=', startIdx);
-        let jsonStr = scriptData.slice(eqIdx + 1).trim();
-        const semiIdx = jsonStr.lastIndexOf(';');
-        if (semiIdx !== -1) {
-            jsonStr = jsonStr.slice(0, semiIdx).trim();
-        }
+        if (!jsonStr) return [];
 
         const parsed = JSON.parse(jsonStr) as BatCaveXFilter;
         const sections: TagSection[] = [];
