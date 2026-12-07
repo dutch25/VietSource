@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const BatCaveParser_1 = require("./BatCaveParser");
 const BatCaveSetting_1 = require("./BatCaveSetting");
 exports.BatCaveInfo = {
-    version: '1.0.2',
+    version: '1.0.3',
     name: 'BatCave',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -848,20 +848,33 @@ class BatCaveParser {
         });
         return value;
     }
+    formatSlugTitle(mangaId) {
+        const last = mangaId.split('/').filter(Boolean).pop() ?? mangaId;
+        const cleaned = last.replace(/^\d+-/, '').replace(/\.html?$/i, '');
+        return cleaned
+            .replace(/[-_]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/\b\w/g, (ch) => ch.toUpperCase()) || mangaId;
+    }
     parseMangaDetails($, mangaId, baseUrl) {
-        const title = $('header.page__header h1').first().text().trim()
-            || $('h1').first().text().trim()
-            || mangaId;
+        const ogTitle = ($('meta[property="og:title"]').attr('content') ?? '').split('|')[0].split('—')[0].trim();
+        const title = $('header.page__header h1').first().text().replace(/\s+/g, ' ').trim()
+            || $('h1').first().text().replace(/\s+/g, ' ').trim()
+            || ogTitle
+            || this.formatSlugTitle(mangaId);
         const rawPoster = $('div.page__poster img').first().attr('src')
             || $('div.page__poster img').first().attr('data-src')
             || '';
         const image = rawPoster ? this.toAbsoluteUrl(rawPoster, baseUrl) : this.posterUrl(mangaId, baseUrl);
         const publisher = this.getPageListItem($, 'Publisher');
         const year = this.getPageListItem($, 'Year');
-        const bodyDesc = $('div.page__text').first().text().trim();
+        const bodyDesc = ($('div.page__text').first().text() || $('meta[property="og:description"]').attr('content') || '')
+            .replace(/\s+/g, ' ')
+            .trim();
         const descParts = [];
         if (publisher || year) {
-            descParts.push([publisher, year].filter(Boolean).join(' — '));
+            descParts.push([publisher, year].filter(Boolean).join(' • '));
         }
         if (bodyDesc) {
             descParts.push(bodyDesc);
