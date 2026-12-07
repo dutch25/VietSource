@@ -1,0 +1,207 @@
+import {
+    Chapter,
+    PartialSourceManga,
+    SourceManga,
+    Tag,
+    TagSection,
+} from '@paperback/types';
+import type { CheerioAPI } from 'cheerio';
+
+export class HentaiFoxTopParser {
+    private toAbsoluteUrl(url: string, baseUrl: string): string {
+        const trimmed = url.trim();
+        if (!trimmed) return '';
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+            return trimmed;
+        }
+        if (trimmed.startsWith('//')) {
+            return `https:${trimmed}`;
+        }
+        return `${baseUrl}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+    }
+
+    parseGalleryList($: CheerioAPI, baseUrl: string): { items: PartialSourceManga[]; hasNextPage: boolean } {
+        const items: PartialSourceManga[] = [];
+        const seen = new Set<string>();
+
+        $('.thumbnail').each((_: number, el: any) => {
+            const link = $(el).find('h2.gallery_title a, .inner_thumb a').first();
+            const href = link.attr('href') ?? '';
+            const idMatch = href.match(/\/g\/(\d+)/);
+            if (!idMatch) return;
+
+            const mangaId = idMatch[1];
+            if (seen.has(mangaId)) return;
+            seen.add(mangaId);
+
+            const title = $(el).find('h2.gallery_title a').first().text().trim()
+                || link.attr('title')?.trim()
+                || $(el).find('img').first().attr('alt')?.trim()
+                || `Gallery ${mangaId}`;
+
+            const rawImg = $(el).find('img').first().attr('data-src')
+                || $(el).find('img').first().attr('src')
+                || '';
+            const image = this.toAbsoluteUrl(rawImg, baseUrl);
+
+            const category = $(el).find('.gallery_cat').first().text().trim();
+            const pagesText = $(el).find('.g_pages').first().text().trim();
+            const subtitle = [category, pagesText ? `${pagesText}P` : ''].filter(Boolean).join(' • ') || undefined;
+
+            items.push(
+                App.createPartialSourceManga({
+                    mangaId,
+                    title,
+                    image,
+                    subtitle,
+                })
+            );
+        });
+
+        const nextLink = $('.pagination li.page-item a[rel="next"], .pagination li.page-item:last-child a');
+        const hasNextPage = nextLink.length > 0 && !$('.pagination li.page-item:last-child').hasClass('disabled');
+
+        return { items, hasNextPage };
+    }
+
+    parseMangaDetails($: CheerioAPI, mangaId: string, baseUrl: string): SourceManga {
+        const title = $('h1').first().text().replace(/\s+/g, ' ').trim() || `Gallery ${mangaId}`;
+
+        let rawCover = $('meta[property="og:image"]').attr('content')
+            || $('.cover img, .gallery_left img, .g_cover img').first().attr('data-src')
+            || $('.cover img, .gallery_left img, .g_cover img').first().attr('src')
+            || '';
+
+        if (!rawCover) {
+            const firstImg = $(`a[href*="/g/${mangaId}/"] img`).first();
+            rawCover = firstImg.attr('data-src') || firstImg.attr('src') || '';
+        }
+
+        const image = this.toAbsoluteUrl(rawCover, baseUrl);
+
+        const tags: Tag[] = [];
+        const seenTags = new Set<string>();
+        const artists: string[] = [];
+
+        $('a[href*="/tag/"], a[href*="/parody/"], a[href*="/artist/"], a[href*="/character/"], a[href*="/group/"], a[href*="/category/"]').each((_: number, el: any) => {
+            const href = $(el).attr('href') ?? '';
+            const match = href.match(/\/(tag|parody|artist|character|group|category)\/([^/?#]+)/i);
+            if (!match) return;
+
+            const type = match[1].toLowerCase();
+            const slug = match[2];
+            const id = `${type}:${slug}`;
+            if (seenTags.has(id)) return;
+            seenTags.add(id);
+
+            const clone = $(el).clone();
+            clone.find('.badge, .count, span.text-muted').remove();
+            const label = clone.text().replace(/\s+\d+$/, '').replace(/\s+/g, ' ').trim();
+            if (!label) return;
+
+            if (type === 'artist') artists.push(label);
+            tags.push(App.createTag({ id, label }));
+        });
+
+        const tagSections: TagSection[] = tags.length > 0
+            ? [App.createTagSection({ id: 'tags', label: 'Tags', tags })]
+            : [];
+
+        return App.createSourceManga({
+            id: mangaId,
+            mangaInfo: App.createMangaInfo({
+                titles: [title],
+                image,
+                desc: title,
+                author: artists.join(', '),
+                artist: artists.join(', '),
+                status: 'Completed',
+                tags: tagSections,
+            }),
+        });
+    }
+
+    parseChapters($: CheerioAPI, mangaId: string): Chapter[] {
+        const isVietnamese = $('a[href*="/language/vietnamese"]').length > 0;
+        return [
+            App.createChapter({
+                id: mangaId,
+                chapNum: 1,
+                name: 'Chapter 1',
+                langCode: isVietnamese ? '🇻🇳' : '🇬🇧',
+            }),
+        ];
+    }
+
+    private thumbToFullPage(thumbUrl: string): string {
+        return thumbUrl
+            .trim()
+            .replace(/\/galleries\/(\d+)\/(\d+)t\.(jpg|jpeg|png|webp|gif)/i, '/pages/$1/$2.$3');
+    }
+
+    parseChapterPages($: CheerioAPI, mangaId: string, baseUrl: string): string[] {
+        const pageMap = new Map<number, string>();
+
+        // 1. Parse visible thumbnails in HTML (pages 1..12+)
+        $(`a[href*="/g/${mangaId}/"] img`).each((_: number, el: any) => {
+            const raw = $(el).attr('data-src') || $(el).attr('src') || '';
+            if (!raw || raw.includes('/cover.')) return;
+            const match = raw.match(/\/(\d+)t\.(jpg|jpeg|png|webp|gif)/i);
+            if (!match) return;
+            const pageNum = parseInt(match[1], 10);
+            const fullUrl = this.toAbsoluteUrl(this.thumbToFullPage(raw), baseUrl);
+            if (!isNaN(pageNum) && fullUrl) {
+                pageMap.set(pageNum, fullUrl);
+            }
+        });
+
+        // 2. Parse remaining pages embedded in inline JSON script: [{"page":13,"src":"...13t.jpg"}, ...]
+        $('script').each((_: number, el: any) => {
+            const content = $(el).html() || $(el).text() || '';
+            if (!content.includes('"page"') || !content.includes('"src"')) return;
+            const arrMatch = content.match(/\[\s*\{\s*"page"\s*:[\s\S]*?\}\s*\]/);
+            if (!arrMatch) return;
+            try {
+                const items = JSON.parse(arrMatch[0]) as Array<{ page?: number; src?: string }>;
+                for (const item of items) {
+                    if (typeof item.page === 'number' && item.src) {
+                        const fullUrl = this.toAbsoluteUrl(this.thumbToFullPage(item.src), baseUrl);
+                        if (fullUrl) pageMap.set(item.page, fullUrl);
+                    }
+                }
+            } catch {
+                // Ignore malformed JSON
+            }
+        });
+
+        return [...pageMap.entries()]
+            .sort((a, b) => a[0] - b[0])
+            .map(([, url]) => url);
+    }
+
+    parseSearchTags($: CheerioAPI): TagSection[] {
+        const tags: Tag[] = [];
+        const seen = new Set<string>();
+
+        $('a[href*="/tag/"]').each((_: number, el: any) => {
+            const href = $(el).attr('href') ?? '';
+            const match = href.match(/\/tag\/([^/?#]+)/i);
+            if (!match) return;
+            const slug = match[1];
+            const id = `tag:${slug}`;
+            if (seen.has(id)) return;
+
+            const clone = $(el).clone();
+            clone.find('.badge, .count, span.text-muted').remove();
+            const label = clone.text().replace(/\s+\d+$/, '').replace(/\s+/g, ' ').trim();
+            if (!label) return;
+
+            seen.add(id);
+            tags.push(App.createTag({ id, label }));
+        });
+
+        return tags.length > 0
+            ? [App.createTagSection({ id: 'tags', label: 'Popular Tags', tags })]
+            : [];
+    }
+}

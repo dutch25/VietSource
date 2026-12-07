@@ -24,6 +24,8 @@ This is a **Paperback** iOS extension supporting **Vietnamese manga sources**:
 - **vietmanhwa.org** - `VietManhwa`
 - **batcave.biz** - `BatCave`
 - **www.baotangtruyen.vip** - `BaoTangTruyen`
+- **hentaifox.top** - `HentaiFoxTop`
+- **hentaifox.com** - `HentaiFox`
 
 Users can browse, search, and read manga from these sites through the Paperback app.
 
@@ -58,7 +60,9 @@ dutch-extension/
 │   ├── HoaPhungLieuNguyen/
 │   ├── VietManhwa/
 │   ├── BatCave/
-│   └── BaoTangTruyen/
+│   ├── BaoTangTruyen/
+│   ├── HentaiFoxTop/
+│   └── HentaiFox/
 ├── bundles/                      ← Built extension (auto-generated)
 ├── package.json                  ← Dependencies and scripts
 ├── tsconfig.json                  ← TypeScript config
@@ -459,6 +463,62 @@ dutch-extension/
 
 ### In-App Manual Domain Update
 - Supports `SETTINGS_UI`: User can change base URL inside Paperback via **Settings -> Sources -> BaoTangTruyen -> Cài đặt nguồn -> URL cơ sở**.
+
+---
+
+# Source: HentaiFoxTop
+
+**Website**: https://hentaifox.top
+
+### SourceInfo
+- **Version**: 1.0.0
+- **Author**: Dutch25
+- **Content Rating**: ADULT (18+)
+- **Tags**: "Adult" (RED), "18+" (YELLOW)
+- **Intents**: MANGA_CHAPTERS | HOMEPAGE_SECTIONS | SETTINGS_UI
+
+### URL Patterns
+- Homepage: `https://hentaifox.top/`
+- Gallery: `https://hentaifox.top/g/{mangaId}`
+- Search: `https://hentaifox.top/search?key={search}&page={page}`
+- Tag: `https://hentaifox.top/tag/{tagSlug}?page={page}`
+
+### Homepage Sections
+1. **Private Section 1 (Anal Popular)**: `https://hentaifox.top/tag/anal?sort=popular`
+2. **Private Section 2 (Anal Latest)**: `https://hentaifox.top/tag/anal`
+3. **Popular**: `https://hentaifox.top/?sort=popular`
+4. **Latest**: `https://hentaifox.top/`
+
+### In-App Manual Domain Update
+- Supports `SETTINGS_UI`: User can change base URL inside Paperback via **Settings -> Sources -> HentaiFoxTop -> Cài đặt nguồn -> URL cơ sở**.
+
+---
+
+# Source: HentaiFox
+
+**Website**: https://hentaifox.com
+
+### SourceInfo
+- **Version**: 1.0.0
+- **Author**: Dutch25
+- **Content Rating**: ADULT (18+)
+- **Tags**: "Adult" (RED), "18+" (YELLOW)
+- **Intents**: MANGA_CHAPTERS | HOMEPAGE_SECTIONS | SETTINGS_UI
+
+### URL Patterns
+- Homepage: `https://hentaifox.com/`
+- Gallery: `https://hentaifox.com/gallery/{mangaId}/`
+- Search: `https://hentaifox.com/search/?q={search}&page={page}`
+- Tag: `https://hentaifox.com/tag/{tagSlug}/pag/{page}/`
+
+### Homepage Sections
+1. **Private Section 1 (Anal Popular)**: `https://hentaifox.com/tag/anal/popular/`
+2. **Private Section 2 (Anal Latest)**: `https://hentaifox.com/tag/anal/`
+3. **Popular Doujinshi**: `https://hentaifox.com/category/doujinshi/popular/`
+4. **Latest**: `https://hentaifox.com/`
+
+### In-App Manual Domain Update
+- Supports `SETTINGS_UI`: User can change base URL inside Paperback via **Settings -> Sources -> HentaiFox -> Cài đặt nguồn -> URL cơ sở**.
 
 ---
 
