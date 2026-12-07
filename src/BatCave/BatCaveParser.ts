@@ -275,7 +275,37 @@ export class BatCaveParser {
         });
 
         if (!jsonStr) {
-            throw new Error('Chapter data (window.__DATA__) not found');
+            // Fallback: try parsing /reader/{newsId}/{chapId} links directly from HTML
+            const fallbackChapters: Chapter[] = [];
+            const seen = new Set<string>();
+            $('a[href*="/reader/"]').each((_: number, el: any) => {
+                const href = $(el).attr('href') ?? '';
+                const match = href.match(/\/reader\/(\d+)\/(\d+)/);
+                if (!match) return;
+                const id = `${match[1]}/${match[2]}`;
+                if (seen.has(id)) return;
+                seen.add(id);
+
+                const name = $(el).text().replace(/\s+/g, ' ').trim() || `Issue #${fallbackChapters.length + 1}`;
+                const numMatch = name.match(/#?(\d+(?:\.\d+)?)/);
+                const chapNum = numMatch ? parseFloat(numMatch[1]) : fallbackChapters.length + 1;
+
+                fallbackChapters.push(
+                    App.createChapter({
+                        id,
+                        chapNum,
+                        name,
+                        langCode: '🇺🇸',
+                    })
+                );
+            });
+
+            if (fallbackChapters.length > 0) {
+                return fallbackChapters;
+            }
+
+            const pageTitle = $('title').first().text().trim() || 'Unknown';
+            throw new Error(`Chapter data (window.__DATA__) not found (page title: ${pageTitle})`);
         }
 
         const data = JSON.parse(jsonStr) as BatCaveWindowData;

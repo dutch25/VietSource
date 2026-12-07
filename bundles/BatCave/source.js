@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const BatCaveParser_1 = require("./BatCaveParser");
 const BatCaveSetting_1 = require("./BatCaveSetting");
 exports.BatCaveInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'BatCave',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -524,7 +524,11 @@ class BatCave extends types_1.Source {
     checkCloudflare(status, data) {
         if (status === 403 ||
             status === 503 ||
-            (data && (data.includes('Just a moment...') || data.includes('/_c/')))) {
+            (data && (data.includes('Just a moment...') ||
+                data.includes('__guard_trust') ||
+                data.includes('/_c/') ||
+                data.includes('cf-challenge') ||
+                data.includes('Enable JavaScript and cookies')))) {
             throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to ${exports.BatCaveInfo.name} source and press the cloud icon to bypass Cloudflare / site protection.`);
         }
     }
@@ -634,12 +638,18 @@ class BatCave extends types_1.Source {
         const baseUrl = await this.getBaseUrl();
         const cleanId = mangaId.replace(/^\/+/, '');
         const $ = await this.fetchHtml(`${baseUrl}/${cleanId}`);
+        if ($('header.page__header').length === 0 && $('h1').length === 0) {
+            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to ${exports.BatCaveInfo.name} source and press the cloud icon to refresh site protection.`);
+        }
         return this.parser.parseMangaDetails($, cleanId, baseUrl);
     }
     async getChapters(mangaId) {
         const baseUrl = await this.getBaseUrl();
         const cleanId = mangaId.replace(/^\/+/, '');
         const $ = await this.fetchHtml(`${baseUrl}/${cleanId}`);
+        if ($('header.page__header').length === 0 && $('script').filter((_, el) => ($(el).html() || $(el).text() || '').includes('window.__DATA__')).length === 0) {
+            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to ${exports.BatCaveInfo.name} source and press the cloud icon to refresh site protection.`);
+        }
         return this.parser.parseChapters($);
     }
     async getChapterDetails(mangaId, chapterId) {
@@ -956,7 +966,33 @@ class BatCaveParser {
             }
         });
         if (!jsonStr) {
-            throw new Error('Chapter data (window.__DATA__) not found');
+            // Fallback: try parsing /reader/{newsId}/{chapId} links directly from HTML
+            const fallbackChapters = [];
+            const seen = new Set();
+            $('a[href*="/reader/"]').each((_, el) => {
+                const href = $(el).attr('href') ?? '';
+                const match = href.match(/\/reader\/(\d+)\/(\d+)/);
+                if (!match)
+                    return;
+                const id = `${match[1]}/${match[2]}`;
+                if (seen.has(id))
+                    return;
+                seen.add(id);
+                const name = $(el).text().replace(/\s+/g, ' ').trim() || `Issue #${fallbackChapters.length + 1}`;
+                const numMatch = name.match(/#?(\d+(?:\.\d+)?)/);
+                const chapNum = numMatch ? parseFloat(numMatch[1]) : fallbackChapters.length + 1;
+                fallbackChapters.push(App.createChapter({
+                    id,
+                    chapNum,
+                    name,
+                    langCode: '🇺🇸',
+                }));
+            });
+            if (fallbackChapters.length > 0) {
+                return fallbackChapters;
+            }
+            const pageTitle = $('title').first().text().trim() || 'Unknown';
+            throw new Error(`Chapter data (window.__DATA__) not found (page title: ${pageTitle})`);
         }
         const data = JSON.parse(jsonStr);
         const list = data.chapters ?? [];

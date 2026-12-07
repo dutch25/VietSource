@@ -32,7 +32,7 @@ interface ChapterApiResponse {
 }
 
 export const BatCaveInfo: SourceInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'BatCave',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -96,7 +96,13 @@ export class BatCave extends Source implements CloudflareBypassRequestProviding 
         if (
             status === 403 ||
             status === 503 ||
-            (data && (data.includes('Just a moment...') || data.includes('/_c/')))
+            (data && (
+                data.includes('Just a moment...') ||
+                data.includes('__guard_trust') ||
+                data.includes('/_c/') ||
+                data.includes('cf-challenge') ||
+                data.includes('Enable JavaScript and cookies')
+            ))
         ) {
             throw new Error(
                 `CLOUDFLARE BYPASS ERROR:\nPlease go to ${BatCaveInfo.name} source and press the cloud icon to bypass Cloudflare / site protection.`
@@ -228,6 +234,11 @@ export class BatCave extends Source implements CloudflareBypassRequestProviding 
         const baseUrl = await this.getBaseUrl();
         const cleanId = mangaId.replace(/^\/+/, '');
         const $ = await this.fetchHtml(`${baseUrl}/${cleanId}`);
+        if ($('header.page__header').length === 0 && $('h1').length === 0) {
+            throw new Error(
+                `CLOUDFLARE BYPASS ERROR:\nPlease go to ${BatCaveInfo.name} source and press the cloud icon to refresh site protection.`
+            );
+        }
         return this.parser.parseMangaDetails($, cleanId, baseUrl);
     }
 
@@ -235,6 +246,11 @@ export class BatCave extends Source implements CloudflareBypassRequestProviding 
         const baseUrl = await this.getBaseUrl();
         const cleanId = mangaId.replace(/^\/+/, '');
         const $ = await this.fetchHtml(`${baseUrl}/${cleanId}`);
+        if ($('header.page__header').length === 0 && $('script').filter((_, el) => ($(el).html() || $(el).text() || '').includes('window.__DATA__')).length === 0) {
+            throw new Error(
+                `CLOUDFLARE BYPASS ERROR:\nPlease go to ${BatCaveInfo.name} source and press the cloud icon to refresh site protection.`
+            );
+        }
         return this.parser.parseChapters($);
     }
 
