@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const BatCaveParser_1 = require("./BatCaveParser");
 const BatCaveSetting_1 = require("./BatCaveSetting");
 exports.BatCaveInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'BatCave',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -490,9 +490,10 @@ class BatCave extends types_1.Source {
             interceptor: {
                 interceptRequest: async (request) => {
                     const baseUrl = await this.getBaseUrl();
+                    const hasReferer = Boolean(request.headers?.['referer'] || request.headers?.['Referer']);
                     request.headers = {
                         ...(request.headers ?? {}),
-                        'referer': `${baseUrl}/`,
+                        ...(hasReferer ? {} : { 'referer': `${baseUrl}/` }),
                         'user-agent': await this.requestManager.getDefaultUserAgent(),
                     };
                     return request;
@@ -652,6 +653,8 @@ class BatCave extends types_1.Source {
             headers: {
                 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
+                'Origin': baseUrl,
+                'Referer': `${baseUrl}/reader/${newsId}/${numericChapId}`,
             },
             data: JSON.stringify({
                 news_id: newsId,
@@ -902,29 +905,65 @@ class BatCaveParser {
         const parsed = new Date(year, month, day);
         return isNaN(parsed.getTime()) ? undefined : parsed;
     }
+    extractJsonObject(scriptContent, marker) {
+        const markerIdx = scriptContent.indexOf(marker);
+        if (markerIdx === -1)
+            return null;
+        const eqIdx = scriptContent.indexOf('=', markerIdx + marker.length);
+        if (eqIdx === -1)
+            return null;
+        const startBrace = scriptContent.indexOf('{', eqIdx);
+        if (startBrace === -1)
+            return null;
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        for (let i = startBrace; i < scriptContent.length; i++) {
+            const ch = scriptContent[i];
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (ch === '\\' && inString) {
+                escaped = true;
+                continue;
+            }
+            if (ch === '"') {
+                inString = !inString;
+                continue;
+            }
+            if (!inString) {
+                if (ch === '{')
+                    depth++;
+                else if (ch === '}') {
+                    depth--;
+                    if (depth === 0) {
+                        return scriptContent.slice(startBrace, i + 1);
+                    }
+                }
+            }
+        }
+        return null;
+    }
     parseChapters($) {
-        let scriptData = '';
+        let jsonStr = null;
         $('script').each((_, el) => {
-            const content = $(el).html() ?? '';
+            if (jsonStr)
+                return;
+            const content = $(el).html() || $(el).text() || '';
             if (content.includes('window.__DATA__')) {
-                scriptData = content;
+                jsonStr = this.extractJsonObject(content, 'window.__DATA__');
             }
         });
-        if (!scriptData) {
+        if (!jsonStr) {
             throw new Error('Chapter data (window.__DATA__) not found');
-        }
-        const startIdx = scriptData.indexOf('window.__DATA__');
-        const eqIdx = scriptData.indexOf('=', startIdx);
-        let jsonStr = scriptData.slice(eqIdx + 1).trim();
-        const semiIdx = jsonStr.lastIndexOf(';');
-        if (semiIdx !== -1) {
-            jsonStr = jsonStr.slice(0, semiIdx).trim();
         }
         const data = JSON.parse(jsonStr);
         const list = data.chapters ?? [];
         return list.map((chap, idx) => {
-            const chapNum = typeof chap.posi === 'number' && !isNaN(chap.posi)
-                ? chap.posi
+            const parsedPosi = Number(chap.posi);
+            const chapNum = !isNaN(parsedPosi) && chap.posi !== undefined && chap.posi !== null
+                ? parsedPosi
                 : idx + 1;
             return App.createChapter({
                 id: `${data.news_id}/${chap.id}`,
@@ -936,22 +975,17 @@ class BatCaveParser {
         });
     }
     parseSearchTags($) {
-        let scriptData = '';
+        let jsonStr = null;
         $('script').each((_, el) => {
-            const content = $(el).html() ?? '';
+            if (jsonStr)
+                return;
+            const content = $(el).html() || $(el).text() || '';
             if (content.includes('window.__XFILTER__')) {
-                scriptData = content;
+                jsonStr = this.extractJsonObject(content, 'window.__XFILTER__');
             }
         });
-        if (!scriptData)
+        if (!jsonStr)
             return [];
-        const startIdx = scriptData.indexOf('window.__XFILTER__');
-        const eqIdx = scriptData.indexOf('=', startIdx);
-        let jsonStr = scriptData.slice(eqIdx + 1).trim();
-        const semiIdx = jsonStr.lastIndexOf(';');
-        if (semiIdx !== -1) {
-            jsonStr = jsonStr.slice(0, semiIdx).trim();
-        }
         const parsed = JSON.parse(jsonStr);
         const sections = [];
         const genres = (parsed.filter_items?.g?.values ?? []).map((item) => App.createTag({ id: `g:${item.id}`, label: item.value }));
