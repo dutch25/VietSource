@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const HentaiFoxTopParser_1 = require("./HentaiFoxTopParser");
 const HentaiFoxTopSetting_1 = require("./HentaiFoxTopSetting");
 exports.HentaiFoxTopInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'HentaiFoxTop',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -530,10 +530,10 @@ class HentaiFoxTop extends types_1.Source {
     async getHomePageSections(sectionCallback) {
         const baseUrl = await this.getBaseUrl();
         const sections = [
-            { id: 'private1', title: 'Private Section 1 (Anal Popular)', url: `${baseUrl}/tag/anal?sort=popular` },
-            { id: 'private2', title: 'Private Section 2 (Anal Latest)', url: `${baseUrl}/tag/anal` },
-            { id: 'popular', title: 'Popular', url: `${baseUrl}/?sort=popular` },
             { id: 'latest', title: 'Latest', url: `${baseUrl}/` },
+            { id: 'popular', title: 'Popular', url: `${baseUrl}/?sort=popular` },
+            { id: 'private1', title: 'Private Section 1', url: `${baseUrl}/tag/anal?sort=popular` },
+            { id: 'private2', title: 'Private Section 2', url: `${baseUrl}/tag/anal` },
         ];
         const sectionObjs = sections.map((sec) => {
             const obj = App.createHomeSection({

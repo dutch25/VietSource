@@ -26,7 +26,7 @@ import {
 } from './HentaiFoxTopSetting';
 
 export const HentaiFoxTopInfo: SourceInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'HentaiFoxTop',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -97,10 +97,10 @@ export class HentaiFoxTop extends Source {
         const baseUrl = await this.getBaseUrl();
 
         const sections = [
-            { id: 'private1', title: 'Private Section 1 (Anal Popular)', url: `${baseUrl}/tag/anal?sort=popular` },
-            { id: 'private2', title: 'Private Section 2 (Anal Latest)', url: `${baseUrl}/tag/anal` },
-            { id: 'popular', title: 'Popular', url: `${baseUrl}/?sort=popular` },
             { id: 'latest', title: 'Latest', url: `${baseUrl}/` },
+            { id: 'popular', title: 'Popular', url: `${baseUrl}/?sort=popular` },
+            { id: 'private1', title: 'Private Section 1', url: `${baseUrl}/tag/anal?sort=popular` },
+            { id: 'private2', title: 'Private Section 2', url: `${baseUrl}/tag/anal` },
         ];
 
         const sectionObjs = sections.map((sec) => {

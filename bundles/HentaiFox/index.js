@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const HentaiFoxParser_1 = require("./HentaiFoxParser");
 const HentaiFoxSetting_1 = require("./HentaiFoxSetting");
 exports.HentaiFoxInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'HentaiFox',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -504,6 +504,23 @@ class HentaiFox extends types_1.Source {
                 },
             },
         });
+        this.popularParodies = [
+            { slug: 'fate-grand-order', title: 'Popular Parody: Fate/Grand Order' },
+            { slug: 'blue-archive', title: 'Popular Parody: Blue Archive' },
+            { slug: 'genshin-impact', title: 'Popular Parody: Genshin Impact' },
+            { slug: 'naruto-hentai', title: 'Popular Parody: Naruto' },
+            { slug: 'one-piece-hentai', title: 'Popular Parody: One Piece' },
+            { slug: 'pokemon-xxx', title: 'Popular Parody: Pokemon' },
+            { slug: 'dragon-ball-z-hentai', title: 'Popular Parody: Dragon Ball Z' },
+            { slug: 'my-hero-academia-hentai', title: 'Popular Parody: My Hero Academia' },
+            { slug: 'azur-lane', title: 'Popular Parody: Azur Lane' },
+            { slug: 'hololive', title: 'Popular Parody: Hololive' },
+            { slug: 'touhou-project', title: 'Popular Parody: Touhou Project' },
+            { slug: 'kantai-collection', title: 'Popular Parody: Kantai Collection' },
+            { slug: 'neon-genesis-evangelion', title: 'Popular Parody: Evangelion' },
+            { slug: 'sword-art-online', title: 'Popular Parody: Sword Art Online' },
+            { slug: 'to-love-ru', title: 'Popular Parody: To LOVE-Ru' },
+        ];
     }
     async getBaseUrl() {
         return await (0, HentaiFoxSetting_1.getDomain)(this.stateManager);
@@ -530,10 +547,15 @@ class HentaiFox extends types_1.Source {
     async getHomePageSections(sectionCallback) {
         const baseUrl = await this.getBaseUrl();
         const sections = [
-            { id: 'private1', title: 'Private Section 1 (Anal Popular)', url: `${baseUrl}/tag/anal/popular/` },
-            { id: 'private2', title: 'Private Section 2 (Anal Latest)', url: `${baseUrl}/tag/anal/` },
-            { id: 'popular', title: 'Popular Doujinshi', url: `${baseUrl}/category/doujinshi/popular/` },
             { id: 'latest', title: 'Latest', url: `${baseUrl}/` },
+            { id: 'popular', title: 'Popular Doujinshi', url: `${baseUrl}/category/doujinshi/popular/` },
+            { id: 'private1', title: 'Private Section 1', url: `${baseUrl}/tag/anal/popular/` },
+            { id: 'private2', title: 'Private Section 2', url: `${baseUrl}/tag/anal/` },
+            ...this.popularParodies.map((p) => ({
+                id: `parody_${p.slug}`,
+                title: p.title,
+                url: `${baseUrl}/parody/${p.slug}/popular/`,
+            })),
         ];
         const sectionObjs = sections.map((sec) => {
             const obj = App.createHomeSection({
@@ -569,6 +591,10 @@ class HentaiFox extends types_1.Source {
         }
         else if (homepageSectionId === 'popular') {
             url = `${baseUrl}/category/doujinshi/popular/${pagePath}`;
+        }
+        else if (homepageSectionId.startsWith('parody_')) {
+            const slug = homepageSectionId.slice('parody_'.length);
+            url = `${baseUrl}/parody/${slug}/popular/${pagePath}`;
         }
         const $ = await this.fetchHtml(url);
         const { items, hasNextPage } = this.parser.parseGalleryList($, baseUrl);
