@@ -23,6 +23,7 @@ This is a **Paperback** iOS extension supporting **Vietnamese manga sources**:
 - **hoaphunglieunguyen.com** - `HoaPhungLieuNguyen`
 - **vietmanhwa.org** - `VietManhwa`
 - **batcave.biz** - `BatCave`
+- **www.baotangtruyen.vip** - `BaoTangTruyen`
 
 Users can browse, search, and read manga from these sites through the Paperback app.
 
@@ -56,7 +57,8 @@ dutch-extension/
 │   ├── AllPornComic/
 │   ├── HoaPhungLieuNguyen/
 │   ├── VietManhwa/
-│   └── BatCave/
+│   ├── BatCave/
+│   └── BaoTangTruyen/
 ├── bundles/                      ← Built extension (auto-generated)
 ├── package.json                  ← Dependencies and scripts
 ├── tsconfig.json                  ← TypeScript config
@@ -429,6 +431,34 @@ dutch-extension/
 
 ### In-App Manual Domain Update
 - Supports `SETTINGS_UI`: User can change base URL inside Paperback via **Settings -> Sources -> BatCave -> Cài đặt nguồn -> URL cơ sở**.
+
+---
+
+# Source: BaoTangTruyen
+
+**Website**: https://www.baotangtruyen.vip
+
+### SourceInfo
+- **Version**: 1.0.0
+- **Author**: Dutch25
+- **Content Rating**: MATURE
+- **Intents**: MANGA_CHAPTERS | HOMEPAGE_SECTIONS | SETTINGS_UI
+
+### URL Patterns
+- Homepage: `https://www.baotangtruyen.vip/`
+- Manga: `https://www.baotangtruyen.vip/truyen-tranh/{mangaId}`
+- Chapter: `https://www.baotangtruyen.vip/truyen-tranh/{mangaId}/{chapterId}`
+- Search: `https://www.baotangtruyen.vip/tim-truyen?keyword={search}&page={page}`
+- Genre: `https://www.baotangtruyen.vip/tim-truyen/{genreId}?page={page}`
+
+### Homepage Sections
+1. **Truyện Đề Cử**: `.items-slide .item`
+2. **Mới Cập Nhật**: `https://www.baotangtruyen.vip/`
+3. **Truyện Hot**: `https://www.baotangtruyen.vip/truyen-hot`
+4. **Manhwa / Manhua / Manga / Comic**: `https://www.baotangtruyen.vip/tim-truyen/{type}`
+
+### In-App Manual Domain Update
+- Supports `SETTINGS_UI`: User can change base URL inside Paperback via **Settings -> Sources -> BaoTangTruyen -> Cài đặt nguồn -> URL cơ sở**.
 
 ---
 
