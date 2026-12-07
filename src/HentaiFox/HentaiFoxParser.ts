@@ -66,6 +66,39 @@ export class HentaiFoxParser {
         return { items, hasNextPage };
     }
 
+    parseSidebarList($: CheerioAPI, baseUrl: string, selector = 'a[href*="/gallery/"]'): PartialSourceManga[] {
+        const items: PartialSourceManga[] = [];
+        const seen = new Set<string>();
+
+        $(selector).each((_: number, el: any) => {
+            const href = $(el).attr('href') ?? '';
+            const idMatch = href.match(/\/gallery\/(\d+)/);
+            if (!idMatch) return;
+
+            const mangaId = idMatch[1];
+            if (seen.has(mangaId)) return;
+            seen.add(mangaId);
+
+            const imgEl = $(el).find('img').first();
+            const title = imgEl.attr('alt')?.trim() || $(el).text().trim() || `Gallery ${mangaId}`;
+            let rawImg = imgEl.attr('data-src') || imgEl.attr('src') || '';
+            if (rawImg.startsWith('data:image')) {
+                rawImg = imgEl.attr('data-src') || '';
+            }
+            const image = this.toAbsoluteUrl(rawImg, baseUrl);
+
+            items.push(
+                App.createPartialSourceManga({
+                    mangaId,
+                    title,
+                    image,
+                })
+            );
+        });
+
+        return items;
+    }
+
     parseMangaDetails($: CheerioAPI, mangaId: string, baseUrl: string): SourceManga {
         const title = $('h1').first().text().replace(/\s+/g, ' ').trim() || `Gallery ${mangaId}`;
 
