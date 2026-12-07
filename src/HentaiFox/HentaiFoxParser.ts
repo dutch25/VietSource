@@ -107,7 +107,8 @@ export class HentaiFoxParser {
             || '';
         const image = this.toAbsoluteUrl(rawCover, baseUrl);
 
-        const tags: Tag[] = [];
+        const artistTags: Tag[] = [];
+        const otherTags: Tag[] = [];
         const seenTags = new Set<string>();
         const artists: string[] = [];
 
@@ -128,10 +129,16 @@ export class HentaiFoxParser {
             const label = clone.text().replace(/\s+\d+$/, '').replace(/\s+/g, ' ').trim();
             if (!label) return;
 
-            if (type === 'artist') artists.push(label);
-            tags.push(App.createTag({ id, label }));
+            const tag = App.createTag({ id, label });
+            if (type === 'artist') {
+                artists.push(label);
+                artistTags.push(tag);
+            } else {
+                otherTags.push(tag);
+            }
         });
 
+        const tags = [...artistTags, ...otherTags];
         const tagSections: TagSection[] = tags.length > 0
             ? [App.createTagSection({ id: 'tags', label: 'Tags', tags })]
             : [];

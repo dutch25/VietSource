@@ -465,7 +465,7 @@ const types_1 = require("@paperback/types");
 const HentaiFoxParser_1 = require("./HentaiFoxParser");
 const HentaiFoxSetting_1 = require("./HentaiFoxSetting");
 exports.HentaiFoxInfo = {
-    version: '1.0.3',
+    version: '1.0.4',
     name: 'HentaiFox',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -795,7 +795,8 @@ class HentaiFoxParser {
             || $('.cover img').first().attr('src')
             || '';
         const image = this.toAbsoluteUrl(rawCover, baseUrl);
-        const tags = [];
+        const artistTags = [];
+        const otherTags = [];
         const seenTags = new Set();
         const artists = [];
         $('a[href*="/tag/"], a[href*="/parody/"], a[href*="/artist/"], a[href*="/character/"], a[href*="/group/"], a[href*="/category/"]').each((_, el) => {
@@ -816,10 +817,16 @@ class HentaiFoxParser {
             const label = clone.text().replace(/\s+\d+$/, '').replace(/\s+/g, ' ').trim();
             if (!label)
                 return;
-            if (type === 'artist')
+            const tag = App.createTag({ id, label });
+            if (type === 'artist') {
                 artists.push(label);
-            tags.push(App.createTag({ id, label }));
+                artistTags.push(tag);
+            }
+            else {
+                otherTags.push(tag);
+            }
         });
+        const tags = [...artistTags, ...otherTags];
         const tagSections = tags.length > 0
             ? [App.createTagSection({ id: 'tags', label: 'Tags', tags })]
             : [];
