@@ -149,10 +149,22 @@ export class BatCaveParser {
         return value;
     }
 
+    private formatSlugTitle(mangaId: string): string {
+        const last = mangaId.split('/').filter(Boolean).pop() ?? mangaId;
+        const cleaned = last.replace(/^\d+-/, '').replace(/\.html?$/i, '');
+        return cleaned
+            .replace(/[-_]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/\b\w/g, (ch) => ch.toUpperCase()) || mangaId;
+    }
+
     parseMangaDetails($: CheerioAPI, mangaId: string, baseUrl: string): SourceManga {
-        const title = $('header.page__header h1').first().text().trim()
-            || $('h1').first().text().trim()
-            || mangaId;
+        const ogTitle = ($('meta[property="og:title"]').attr('content') ?? '').split('|')[0].split('—')[0].trim();
+        const title = $('header.page__header h1').first().text().replace(/\s+/g, ' ').trim()
+            || $('h1').first().text().replace(/\s+/g, ' ').trim()
+            || ogTitle
+            || this.formatSlugTitle(mangaId);
 
         const rawPoster = $('div.page__poster img').first().attr('src')
             || $('div.page__poster img').first().attr('data-src')
@@ -161,11 +173,13 @@ export class BatCaveParser {
 
         const publisher = this.getPageListItem($, 'Publisher');
         const year = this.getPageListItem($, 'Year');
-        const bodyDesc = $('div.page__text').first().text().trim();
+        const bodyDesc = ($('div.page__text').first().text() || $('meta[property="og:description"]').attr('content') || '')
+            .replace(/\s+/g, ' ')
+            .trim();
 
         const descParts: string[] = [];
         if (publisher || year) {
-            descParts.push([publisher, year].filter(Boolean).join(' — '));
+            descParts.push([publisher, year].filter(Boolean).join(' • '));
         }
         if (bodyDesc) {
             descParts.push(bodyDesc);
