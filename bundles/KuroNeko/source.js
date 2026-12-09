@@ -1420,7 +1420,7 @@ const KuroNekoParser_1 = require("./KuroNekoParser");
 const KuroNekoSetting_1 = require("./KuroNekoSetting");
 const PRIVATE_SECTION_QUERY = 'tim-kiem?sort=-updated_at&filter%5Bstatus%5D=2,1&filter%5Baccept_genres%5D=6&filter%5Breject_genres%5D=157,168';
 exports.KuroNekoInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'KuroNeko',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -1488,6 +1488,9 @@ class KuroNeko {
         });
         const response = await this.requestManager.schedule(request, 1);
         this.CloudFlareError(response.status);
+        if (!response.data) {
+            throw new Error(`Empty response (HTTP ${response.status}) from ${url}`);
+        }
         return this.cheerio.load(response.data);
     }
     getMangaShareUrl(mangaId) {
@@ -1727,7 +1730,7 @@ class Parser {
             const imgEl = $(el).find('img').first();
             const image = this.normalizeUrl(imgEl.attr('src') || imgEl.attr('data-src'), baseUrl);
             const title = this.decode($(el).find('h1, h6, h2').first().text()) || slug;
-            const authorOrSub = this.decode($(el).find('.text-main-text\\/50 span').first().text());
+            const authorOrSub = this.decode($(el).find('div.flex.justify-between span, [class*="text-main-text/50"] span').first().text());
             const subtitle = authorOrSub && authorOrSub !== 'Unknown' ? authorOrSub : undefined;
             seen.add(slug);
             items.push(App.createPartialSourceManga({

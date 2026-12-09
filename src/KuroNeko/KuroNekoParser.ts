@@ -83,7 +83,7 @@ export class Parser {
             const imgEl = $(el).find('img').first();
             const image = this.normalizeUrl(imgEl.attr('src') || imgEl.attr('data-src'), baseUrl);
             const title = this.decode($(el).find('h1, h6, h2').first().text()) || slug;
-            const authorOrSub = this.decode($(el).find('.text-main-text\\/50 span').first().text());
+            const authorOrSub = this.decode($(el).find('div.flex.justify-between span, [class*="text-main-text/50"] span').first().text());
             const subtitle = authorOrSub && authorOrSub !== 'Unknown' ? authorOrSub : undefined;
 
             seen.add(slug);
