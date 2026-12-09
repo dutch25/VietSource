@@ -21,15 +21,21 @@ import {
 } from '@paperback/types';
 
 import { Parser } from './MiMiParser';
+import {
+    DEFAULT_BASE_URL,
+    domainSettings,
+    getDomain,
+    resetSettings,
+} from './MiMiSetting';
 
 export const MiMiInfo: SourceInfo = {
-    version: '1.1.3',
+    version: '1.1.4',
     name: 'MiMi',
     icon: 'icon.png',
     author: 'AlanNois',
     authorWebsite: 'https://github.com/AlanNois',
     description: 'Extension that pulls manga from MiMi',
-    websiteBaseURL: 'https://mimimoe.moe',
+    websiteBaseURL: DEFAULT_BASE_URL,
     contentRating: ContentRating.MATURE,
     sourceTags: [
         {
@@ -41,25 +47,32 @@ export const MiMiInfo: SourceInfo = {
             type: BadgeColor.RED
         }
     ],
-    intents: SourceIntents.MANGA_CHAPTERS | SourceIntents.HOMEPAGE_SECTIONS
+    intents:
+        SourceIntents.MANGA_CHAPTERS |
+        SourceIntents.HOMEPAGE_SECTIONS |
+        SourceIntents.SETTINGS_UI |
+        SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
 };
-
-const BASE_URL = 'https://mimimoe.moe';
-const API_URL = `${BASE_URL}/api`;
 
 export class MiMi implements ChapterProviding, MangaProviding, SearchResultsProviding, HomePageSectionsProviding {
 
+    stateManager = App.createSourceStateManager();
     parser = new Parser();
+
+    private async getBaseUrl(): Promise<string> {
+        return await getDomain(this.stateManager);
+    }
 
     readonly requestManager = App.createRequestManager({
         requestsPerSecond: 3,
         requestTimeout: 15000,
         interceptor: {
             interceptRequest: async (request: Request): Promise<Request> => {
+                const baseUrl = await this.getBaseUrl();
                 request.headers = {
                     ...(request.headers ?? {}),
                     ...{
-                        'referer': `${BASE_URL}/`,
+                        'referer': `${baseUrl}/`,
                         'user-agent': await this.requestManager.getDefaultUserAgent(),
                     }
                 };
@@ -71,8 +84,21 @@ export class MiMi implements ChapterProviding, MangaProviding, SearchResultsProv
         }
     });
 
+    async getSourceMenu(): Promise<DUISection> {
+        return App.createDUISection({
+            id: 'main',
+            header: 'Cài đặt nguồn MiMi',
+            isHidden: false,
+            rows: async () => [
+                domainSettings(this.stateManager),
+                resetSettings(this.stateManager),
+            ],
+        });
+    }
+
     private async apiRequest(endpoint: string, params = ''): Promise<any> {
-        const url = `${API_URL}/${endpoint}${params ? `?${params}` : ''}`;
+        const baseUrl = await this.getBaseUrl();
+        const url = `${baseUrl}/api/${endpoint}${params ? `?${params}` : ''}`;
         const request = App.createRequest({
             url,
             method: 'GET',
@@ -81,6 +107,7 @@ export class MiMi implements ChapterProviding, MangaProviding, SearchResultsProv
             },
         });
         const response = await this.requestManager.schedule(request, 1);
+        this.CloudFlareError(response.status);
         if (!response.data) {
             throw new Error('API response data is empty or undefined.');
         }
@@ -88,7 +115,7 @@ export class MiMi implements ChapterProviding, MangaProviding, SearchResultsProv
     }
 
     getMangaShareUrl(mangaId: string): string {
-        return `${BASE_URL}/manga/${mangaId}`;
+        return `${DEFAULT_BASE_URL}/manga/${mangaId}`;
     }
 
     async getMangaDetails(mangaId: string): Promise<SourceManga> {
@@ -267,5 +294,24 @@ export class MiMi implements ChapterProviding, MangaProviding, SearchResultsProv
         } catch {
             return this.parser.parseTags([]);
         }
+    }
+
+    CloudFlareError(status: number): void {
+        if (status == 503 || status == 403) {
+            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to home page ${MiMiInfo.name} source and press the cloud icon.`);
+        }
+    }
+
+    async getCloudflareBypassRequestAsync(): Promise<Request> {
+        const baseUrl = await this.getBaseUrl();
+        return App.createRequest({
+            url: `${baseUrl}/`,
+            method: 'GET',
+            headers: {
+                'referer': `${baseUrl}/`,
+                'origin': baseUrl,
+                'user-agent': await this.requestManager.getDefaultUserAgent(),
+            }
+        });
     }
 }

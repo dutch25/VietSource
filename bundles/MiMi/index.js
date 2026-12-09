@@ -463,14 +463,15 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MiMi = exports.MiMiInfo = void 0;
 const types_1 = require("@paperback/types");
 const MiMiParser_1 = require("./MiMiParser");
+const MiMiSetting_1 = require("./MiMiSetting");
 exports.MiMiInfo = {
-    version: '1.1.3',
+    version: '1.1.4',
     name: 'MiMi',
     icon: 'icon.png',
     author: 'AlanNois',
     authorWebsite: 'https://github.com/AlanNois',
     description: 'Extension that pulls manga from MiMi',
-    websiteBaseURL: 'https://mimimoe.moe',
+    websiteBaseURL: MiMiSetting_1.DEFAULT_BASE_URL,
     contentRating: types_1.ContentRating.MATURE,
     sourceTags: [
         {
@@ -482,22 +483,25 @@ exports.MiMiInfo = {
             type: types_1.BadgeColor.RED
         }
     ],
-    intents: types_1.SourceIntents.MANGA_CHAPTERS | types_1.SourceIntents.HOMEPAGE_SECTIONS
+    intents: types_1.SourceIntents.MANGA_CHAPTERS |
+        types_1.SourceIntents.HOMEPAGE_SECTIONS |
+        types_1.SourceIntents.SETTINGS_UI |
+        types_1.SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
 };
-const BASE_URL = 'https://mimimoe.moe';
-const API_URL = `${BASE_URL}/api`;
 class MiMi {
     constructor() {
+        this.stateManager = App.createSourceStateManager();
         this.parser = new MiMiParser_1.Parser();
         this.requestManager = App.createRequestManager({
             requestsPerSecond: 3,
             requestTimeout: 15000,
             interceptor: {
                 interceptRequest: async (request) => {
+                    const baseUrl = await this.getBaseUrl();
                     request.headers = {
                         ...(request.headers ?? {}),
                         ...{
-                            'referer': `${BASE_URL}/`,
+                            'referer': `${baseUrl}/`,
                             'user-agent': await this.requestManager.getDefaultUserAgent(),
                         }
                     };
@@ -509,8 +513,23 @@ class MiMi {
             }
         });
     }
+    async getBaseUrl() {
+        return await (0, MiMiSetting_1.getDomain)(this.stateManager);
+    }
+    async getSourceMenu() {
+        return App.createDUISection({
+            id: 'main',
+            header: 'Cài đặt nguồn MiMi',
+            isHidden: false,
+            rows: async () => [
+                (0, MiMiSetting_1.domainSettings)(this.stateManager),
+                (0, MiMiSetting_1.resetSettings)(this.stateManager),
+            ],
+        });
+    }
     async apiRequest(endpoint, params = '') {
-        const url = `${API_URL}/${endpoint}${params ? `?${params}` : ''}`;
+        const baseUrl = await this.getBaseUrl();
+        const url = `${baseUrl}/api/${endpoint}${params ? `?${params}` : ''}`;
         const request = App.createRequest({
             url,
             method: 'GET',
@@ -519,13 +538,14 @@ class MiMi {
             },
         });
         const response = await this.requestManager.schedule(request, 1);
+        this.CloudFlareError(response.status);
         if (!response.data) {
             throw new Error('API response data is empty or undefined.');
         }
         return JSON.parse(response.data);
     }
     getMangaShareUrl(mangaId) {
-        return `${BASE_URL}/manga/${mangaId}`;
+        return `${MiMiSetting_1.DEFAULT_BASE_URL}/manga/${mangaId}`;
     }
     async getMangaDetails(mangaId) {
         const response = await this.apiRequest(`manga/${mangaId}`);
@@ -690,10 +710,27 @@ class MiMi {
             return this.parser.parseTags([]);
         }
     }
+    CloudFlareError(status) {
+        if (status == 503 || status == 403) {
+            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to home page ${exports.MiMiInfo.name} source and press the cloud icon.`);
+        }
+    }
+    async getCloudflareBypassRequestAsync() {
+        const baseUrl = await this.getBaseUrl();
+        return App.createRequest({
+            url: `${baseUrl}/`,
+            method: 'GET',
+            headers: {
+                'referer': `${baseUrl}/`,
+                'origin': baseUrl,
+                'user-agent': await this.requestManager.getDefaultUserAgent(),
+            }
+        });
+    }
 }
 exports.MiMi = MiMi;
 
-},{"./MiMiParser":63,"@paperback/types":61}],63:[function(require,module,exports){
+},{"./MiMiParser":63,"./MiMiSetting":64,"@paperback/types":61}],63:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Parser = void 0;
@@ -788,6 +825,56 @@ class Parser {
     }
 }
 exports.Parser = Parser;
+
+},{}],64:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.resetSettings = exports.domainSettings = exports.getDomain = exports.DEFAULT_BASE_URL = void 0;
+exports.DEFAULT_BASE_URL = 'https://mimihentai.moe';
+const getDomain = async (stateManager) => {
+    const saved = await stateManager.retrieve('baseUrl');
+    const base = (saved ?? exports.DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
+    return base || exports.DEFAULT_BASE_URL;
+};
+exports.getDomain = getDomain;
+const domainSettings = (stateManager) => {
+    return App.createDUINavigationButton({
+        id: 'domain_settings',
+        label: 'Cài đặt nguồn',
+        form: App.createDUIForm({
+            sections: async () => [
+                App.createDUISection({
+                    isHidden: false,
+                    id: 'content',
+                    rows: async () => [
+                        App.createDUIInputField({
+                            id: 'baseUrl',
+                            label: 'URL cơ sở (Domain)',
+                            value: App.createDUIBinding({
+                                get: async () => await (0, exports.getDomain)(stateManager),
+                                set: async (value) => {
+                                    const trimmed = value.trim().replace(/\/+$/, '');
+                                    await stateManager.store('baseUrl', trimmed || exports.DEFAULT_BASE_URL);
+                                },
+                            }),
+                        }),
+                    ],
+                }),
+            ],
+        }),
+    });
+};
+exports.domainSettings = domainSettings;
+function resetSettings(stateManager) {
+    return App.createDUIButton({
+        id: 'reset',
+        label: 'Đặt lại mặc định',
+        onTap: async () => {
+            await stateManager.store('baseUrl', exports.DEFAULT_BASE_URL);
+        },
+    });
+}
+exports.resetSettings = resetSettings;
 
 },{}]},{},[62])(62)
 });
