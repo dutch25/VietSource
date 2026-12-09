@@ -16,25 +16,30 @@ import {
     SourceInfo,
     ContentRating,
     SourceIntents,
-    BadgeColor
+    BadgeColor,
+    DUISection,
 } from '@paperback/types';
 
 import type { CheerioAPI } from 'cheerio';
 
 import { Parser } from './GocTruyenTranhParser';
+import {
+    DEFAULT_BASE_URL,
+    domainSettings,
+    getDomain,
+    resetSettings,
+} from './GocTruyenTranhSetting';
 
-const DOMAIN = 'https://goctruyentranhvui30.com/';
-const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev';
 const Auth = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqbmkgcHJhdHR2b25kYSIsImNvbWljSWRzIjpbXSwicm9sZUlkIjpudWxsLCJncm91cElkIjpudWxsLCJhZG1pbiI6ZmFsc2UsInJhbmsiOjAsInBlcm1pc3Npb24iOltdLCJpZCI6IjAwMDExNjg0MzkiLCJ0ZWFtIjpmYWxzZSwiaWF0IjoxNzY3ODAzNDc4LCJlbWFpbCI6Im51bGwifQ.eWFypaV4dDZ_R5J9Gf0HqkbLaQDWCVwuja4yJJafl6KmPgaRk9TRHHX-0X94rP6xQtpeZRS25RNjOT0RpIdffg';
 
 export const GocTruyenTranhInfo: SourceInfo = {
-    version: '1.2.13',
+    version: '1.2.14',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     author: 'AlanNois',
-    authorWebsite: 'https://github.com.AlanNois/',
+    authorWebsite: 'https://github.com/AlanNois/',
     description: 'Extension that pulls manga from GocTruyenTranh',
-    websiteBaseURL: DOMAIN,
+    websiteBaseURL: `${DEFAULT_BASE_URL}/`,
     contentRating: ContentRating.EVERYONE,
     sourceTags: [
         {
@@ -42,12 +47,23 @@ export const GocTruyenTranhInfo: SourceInfo = {
             type: BadgeColor.BLUE
         },
     ],
-    intents: SourceIntents.MANGA_CHAPTERS | SourceIntents.HOMEPAGE_SECTIONS | SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
+    intents:
+        SourceIntents.MANGA_CHAPTERS |
+        SourceIntents.HOMEPAGE_SECTIONS |
+        SourceIntents.SETTINGS_UI |
+        SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
 };
 
 export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, ChapterProviding, HomePageSectionsProviding {
 
     constructor(private cheerio: CheerioAPI) { }
+
+    stateManager = App.createSourceStateManager();
+    parser = new Parser();
+
+    private async getBaseUrl(): Promise<string> {
+        return await getDomain(this.stateManager);
+    }
 
     readonly requestManager = App.createRequestManager({
         requestsPerSecond: 4,
@@ -56,10 +72,7 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
             interceptRequest: async (request: Request): Promise<Request> => {
                 request.headers = {
                     ...(request.headers ?? {}),
-                    ...{
-                        // 'referer': DOMAIN,
-                        'user-agent': await this.requestManager.getDefaultUserAgent(),
-                    }
+                    'user-agent': await this.requestManager.getDefaultUserAgent(),
                 };
                 return request;
             },
@@ -69,18 +82,35 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
         }
     });
 
-    getMangaShareUrl(mangaId: string): string {
-        return `${DOMAIN}truyen/${mangaId.split('::')[0]}`;
+    async getSourceMenu(): Promise<DUISection> {
+        return App.createDUISection({
+            id: 'main',
+            header: 'Cài đặt nguồn GocTruyenTranh',
+            isHidden: false,
+            rows: async () => [
+                domainSettings(this.stateManager),
+                resetSettings(this.stateManager),
+            ],
+        });
     }
 
-    parser = new Parser();
+    private cleanMangaId(mangaId: string): { nameEn: string; comicId: string } {
+        const cleaned = mangaId.replace(/^https?:\/\/[^/]+\/truyen\//i, '');
+        const [nameEn = '', comicId = ''] = cleaned.split('::');
+        return { nameEn, comicId };
+    }
 
-    private async DOMHTML(url: string): Promise<CheerioAPI> {
+    getMangaShareUrl(mangaId: string): string {
+        const { nameEn } = this.cleanMangaId(mangaId);
+        return `${DEFAULT_BASE_URL}/truyen/${nameEn}`;
+    }
+
+    private async DOMHTML(url: string, domain: string): Promise<CheerioAPI> {
         const request = App.createRequest({
-            url: url,
+            url,
             method: 'GET',
             headers: {
-                'referer': `${DOMAIN}`,
+                'referer': domain,
             }
         });
         const response = await this.requestManager.schedule(request, 1);
@@ -88,149 +118,181 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
         return this.cheerio.load(response.data as string);
     }
 
-    private async callAPI(url: string, xToken: string = ''): Promise<any> {
+    private async callAPI(url: string, domain: string, xToken: string = ''): Promise<any> {
+        const headers: Record<string, string> = {
+            'referer': domain,
+        };
+        if (xToken) {
+            headers['x-token'] = xToken;
+        }
         const request = App.createRequest({
-            url: url,
+            url,
             method: 'GET',
-            headers: {
-                'referer': `${DOMAIN}`,
-                'x-token': xToken
-            }
+            headers,
         });
         const response = await this.requestManager.schedule(request, 1);
         this.CloudFlareError(response.status);
         return JSON.parse(response.data as string);
     }
 
-    async getXToken(url: string): Promise<string> {
+    async getXToken(url: string, domain: string): Promise<string> {
         const request = App.createRequest({
-            url: url,
+            url,
             method: 'GET',
             headers: {
-                'referer': `${DOMAIN}`,
+                'referer': domain,
                 'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7'
             }
         });
         const response = await this.requestManager.schedule(request, 2);
         this.CloudFlareError(response.status);
-        const xToken = (response.headers?.['set-cookie'] ?? response.headers?.['Set-Cookie']) as string;
-        return xToken;
+        const rawCookie = response.headers?.['set-cookie'] ?? response.headers?.['Set-Cookie'];
+        if (Array.isArray(rawCookie)) {
+            return rawCookie.join('; ');
+        }
+        return typeof rawCookie === 'string' ? rawCookie : '';
     }
 
     async getMangaDetails(mangaId: string): Promise<SourceManga> {
-        const $ = await this.DOMHTML(`${DOMAIN}truyen/${mangaId.split('::')[0]}`);
-        return this.parser.parseMangaDetails($, mangaId, DOMAIN, PROXY_URL);
-    } 
+        const domain = await this.getBaseUrl();
+        const { nameEn } = this.cleanMangaId(mangaId);
+        const $ = await this.DOMHTML(`${domain}truyen/${nameEn}`, domain);
+        return this.parser.parseMangaDetails($, mangaId, domain);
+    }
 
     async getChapters(mangaId: string): Promise<Chapter[]> {
-        const xToken = await this.getXToken(`${DOMAIN}truyen/${mangaId.split('::')[0]}`);
-        const json = await this.callAPI(`${DOMAIN}api/comic/${mangaId.split('::')[1]}/chapter?offset=0&limit=-1`, xToken);
+        const domain = await this.getBaseUrl();
+        const { nameEn, comicId } = this.cleanMangaId(mangaId);
+        let xToken = '';
+        try {
+            xToken = await this.getXToken(`${domain}truyen/${nameEn}`, domain);
+        } catch {
+            // Continue without xToken if cookie header is absent
+        }
+        const json = await this.callAPI(`${domain}api/comic/${comicId}/chapter?offset=0&limit=-1`, domain, xToken);
         return this.parser.parseChapterList(json);
     }
 
     async getChapterDetails(mangaId: string, chapterId: string): Promise<ChapterDetails> {
-        // Extract manga ID and chapter number using destructuring
-        const nameEn = mangaId.split('::')[0];
-        const [mangaNumber, chapterNumber] = [mangaId.split('::')[1], chapterId.split('-')[1]];
+        const domain = await this.getBaseUrl();
+        const { nameEn, comicId: mangaNumber } = this.cleanMangaId(mangaId);
+        const chapMatch = chapterId.match(/chuong-([\d.]+)/i);
+        const chapterNumber = chapMatch ? chapMatch[1] : (chapterId.split('-').pop() ?? chapterId);
 
-        // Combine manga ID and chapter number into a single query parameter
         const comicId = `comicId=${mangaNumber}&chapterNumber=${chapterNumber}&nameEn=${nameEn}`;
         const width = `width=414&name=false|${nameEn}&number=${chapterNumber}&direct=false`;
-        const rpFXD = "localSessionId="
+        const chapterReferer = `${domain}truyen/${nameEn}/chuong-${chapterNumber}`;
 
-        // Simulate the normal request to the API
-        const rpSS = App.createRequest({
-            // url: `${DOMAIN}api/chapter/reportFixed?${rpFXD}`,
-            url: `${DOMAIN}api/chapter/reportFixed`,
-            method: 'POST',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty',
-                'accept': 'application/json, text/javascript, */*; q=0.01'
-            },
-            data: rpFXD
-        })
-        const rpSSResponse = await this.requestManager.schedule(rpSS, 1);
-        console.log(rpSSResponse.data as string);
+        try {
+            await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/chapter/reportFixed`,
+                method: 'POST',
+                headers: {
+                    'referer': chapterReferer,
+                    'authorization': Auth,
+                    'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'x-requested-with': 'XMLHttpRequest',
+                    'accept': 'application/json, text/javascript, */*; q=0.01'
+                },
+                data: 'localSessionId='
+            }), 1);
+        } catch {
+            // Non-critical tracking
+        }
 
-        const gCR = App.createRequest({
-            url: `${DOMAIN}api/user/getCountReminder`,
-            method: 'GET',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty'
-            }
-        });
-        const gCRResponse = await this.requestManager.schedule(gCR, 1);
-        console.log(gCRResponse.data as string);
-        
-        const track = App.createRequest({
-            // url: `${DOMAIN}api/user/tracking?${width}`,
-            url: `${DOMAIN}api/user/tracking`,
-            method: 'POST',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty',
-                'accept': 'application/json, text/javascript, */*; q=0.01'
-            },
-            data: width
-        })
-        const trackResponse = await this.requestManager.schedule(track, 1);
-        console.log(trackResponse.data as string);
+        try {
+            await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/user/getCountReminder`,
+                method: 'GET',
+                headers: {
+                    'referer': chapterReferer,
+                    'authorization': Auth,
+                    'x-requested-with': 'XMLHttpRequest',
+                }
+            }), 1);
+        } catch {
+            // Non-critical tracking
+        }
 
-        const xToken = await this.getXToken(`${DOMAIN}truyen/${mangaId.split('::')[0]}`);
-        const request = App.createRequest({
-            // url: `${DOMAIN}api/chapter/loadAll?${comicId}`,
-            url: `${DOMAIN}api/chapter/loadAll`,
-            method: 'POST',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty',
-                'accept': 'application/json, text/javascript, */*; q=0.01',
-                'cookie': xToken
-            },
-            data: comicId
-        });
-        const response = await this.requestManager.schedule(request, 1);
-        const json = JSON.parse(response.data as string);
-        console.log(json)
+        try {
+            await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/user/tracking`,
+                method: 'POST',
+                headers: {
+                    'referer': chapterReferer,
+                    'authorization': Auth,
+                    'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'x-requested-with': 'XMLHttpRequest',
+                    'accept': 'application/json, text/javascript, */*; q=0.01'
+                },
+                data: width
+            }), 1);
+        } catch {
+            // Non-critical tracking
+        }
 
-        const pages = this.parser.parseChapterDetails(json, null, DOMAIN);
+        let xToken = '';
+        try {
+            xToken = await this.getXToken(`${domain}truyen/${nameEn}`, domain);
+        } catch {
+            // Continue without xToken
+        }
+
+        const headers: Record<string, string> = {
+            'referer': chapterReferer,
+            'authorization': Auth,
+            'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'x-requested-with': 'XMLHttpRequest',
+            'accept': 'application/json, text/javascript, */*; q=0.01',
+        };
+        if (xToken) {
+            headers['cookie'] = xToken;
+        }
+
+        let pages: string[] = [];
+        try {
+            const response = await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/chapter/loadAll`,
+                method: 'POST',
+                headers,
+                data: comicId
+            }), 1);
+            this.CloudFlareError(response.status);
+            const json = JSON.parse(response.data as string);
+            pages = this.parser.parseChapterDetails(json, null, domain);
+        } catch {
+            // Fallback to /api/chapter/limitation
+        }
+
+        if (pages.length === 0) {
+            const fallbackRes = await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/chapter/limitation`,
+                method: 'POST',
+                headers,
+                data: `comicId=${mangaNumber}&chapterNumber=${chapterNumber}`
+            }), 1);
+            this.CloudFlareError(fallbackRes.status);
+            const fallbackJson = JSON.parse(fallbackRes.data as string);
+            pages = this.parser.parseChapterDetails(fallbackJson, null, domain);
+        }
 
         return App.createChapterDetails({
             id: chapterId,
-            mangaId: mangaId,
-            pages: pages,
+            mangaId,
+            pages,
         });
     }
 
-
     async getSearchResults(query: SearchRequest, metadata: any): Promise<PagedResults> {
+        const domain = await this.getBaseUrl();
         const page = metadata?.page ?? 0;
 
         const tags = query.includedTags?.map(tag => tag.id) ?? [];
-        const url = query.title ? encodeURI(`${DOMAIN}api/comic/search?name=${query.title}`) : `${DOMAIN}api/comic/search/category?p=${page}&value=${tags[0]}`;
-        const json = await this.callAPI(url);
-        const tiles = this.parser.parseSearchResults(json, DOMAIN, PROXY_URL);
+        const url = query.title
+            ? encodeURI(`${domain}api/comic/search?name=${query.title}`)
+            : `${domain}api/comic/search/category?p=${page}&value=${tags[0]}`;
+        const json = await this.callAPI(url, domain);
+        const tiles = this.parser.parseSearchResults(json, domain);
 
         metadata = query.title ? undefined : { page: page + 1 };
 
@@ -241,7 +303,7 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
     }
 
     async getHomePageSections(sectionCallback: (section: HomeSection) => void): Promise<void> {
-        console.log('GocTruyenTranh Running...');
+        const domain = await this.getBaseUrl();
         const sections: HomeSection[] = [
             App.createHomeSection({ id: 'hot', title: 'TRUYỆN HOT NHẤT', containsMoreItems: true, type: HomeSectionType.singleRowNormal }),
             App.createHomeSection({ id: 'new_added', title: 'TRUYỆN MỚI', containsMoreItems: true, type: HomeSectionType.singleRowNormal }),
@@ -253,55 +315,44 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
             let url: string;
             switch (section.id) {
                 case 'hot':
-                    url = `${DOMAIN}api/comic/search/view?p=0`;
+                    url = `${domain}api/comic/search/view?p=0`;
                     break;
                 case 'new_added':
-                    url = `${DOMAIN}api/comic/search/new?p=0`;
+                    url = `${domain}api/comic/search/new?p=0`;
                     break;
                 case 'new_updated':
-                    url = `${DOMAIN}api/comic/search/recent?p=0`;
+                    url = `${domain}api/comic/search/recent?p=0`;
                     break;
                 default:
                     throw new Error('Invalid home section ID');
             }
 
-
-            const json = await this.callAPI(url);
-
-            switch (section.id) {
-                case 'hot':
-                    section.items = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL).slice(0, 10);
-                    break;
-                case 'new_added':
-                    section.items = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL).slice(0, 10);
-                    break;
-                case 'new_updated':
-                    section.items = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL).slice(0, 10);
-                    break;
-            }
+            const json = await this.callAPI(url, domain);
+            section.items = this.parser.parseViewMoreItems(json, domain).slice(0, 10);
             sectionCallback(section);
         }
     }
 
     async getViewMoreItems(homepageSectionId: string, metadata: any): Promise<PagedResults> {
+        const domain = await this.getBaseUrl();
         const page = metadata?.page ?? 0;
         let url: string;
         switch (homepageSectionId) {
             case 'hot':
-                url = `${DOMAIN}api/comic/search/view?p=${page}`;
+                url = `${domain}api/comic/search/view?p=${page}`;
                 break;
             case 'new_added':
-                url = `${DOMAIN}api/comic/search/new?p=${page}`;
+                url = `${domain}api/comic/search/new?p=${page}`;
                 break;
             case 'new_updated':
-                url = `${DOMAIN}api/comic/search/recent?p=${page}`;
+                url = `${domain}api/comic/search/recent?p=${page}`;
                 break;
             default:
                 throw new Error('Requested to getViewMoreItems for a section ID which doesn\'t exist');
         }
 
-        const json = await this.callAPI(url);
-        const tiles = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL);
+        const json = await this.callAPI(url, domain);
+        const tiles = this.parser.parseViewMoreItems(json, domain);
         metadata = { page: page + 1 };
         return App.createPagedResults({
             results: tiles,
@@ -310,24 +361,26 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
     }
 
     async getSearchTags(): Promise<TagSection[]> {
-        const url = `${DOMAIN}api/category`;
-        const json = await this.callAPI(url);
+        const domain = await this.getBaseUrl();
+        const url = `${domain}api/category`;
+        const json = await this.callAPI(url, domain);
         return this.parser.parseTags(json);
     }
 
     CloudFlareError(status: number): void {
         if (status == 503 || status == 403) {
-            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to home page ${GocTruyenTranh.name} source and press the cloud icon.`);
+            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to home page ${GocTruyenTranhInfo.name} source and press the cloud icon.`);
         }
     }
 
     async getCloudflareBypassRequestAsync(): Promise<Request> {
+        const domain = await this.getBaseUrl();
         return App.createRequest({
-            url: DOMAIN,
+            url: `${domain}trang-chu`,
             method: 'GET',
             headers: {
-                'referer': DOMAIN,
-                'origin': DOMAIN,
+                'referer': domain,
+                'origin': domain.replace(/\/+$/, ''),
                 'user-agent': await this.requestManager.getDefaultUserAgent()
             }
         });
