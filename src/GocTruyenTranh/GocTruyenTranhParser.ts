@@ -52,7 +52,11 @@ export class Parser {
             : trimmed.startsWith('//')
                 ? `https:${trimmed}`
                 : `${DOMAIN.replace(/\/+$/, '')}/${trimmed.replace(/^\/+/, '')}`;
-        return encodeURI(full).replace(/([^:]\/)\/+/g, '$1');
+        const cleaned = full.replace(/([^:]\/)\/+/g, '$1');
+        if (/[^\x00-\x7F]/.test(cleaned) || /\s/.test(cleaned)) {
+            return encodeURI(cleaned);
+        }
+        return cleaned;
     }
 
     parseMangaDetails($: CheerioAPI, mangaId: string, DOMAIN: string): SourceManga {
