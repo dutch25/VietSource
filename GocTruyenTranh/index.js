@@ -1417,17 +1417,16 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.GocTruyenTranh = exports.GocTruyenTranhInfo = void 0;
 const types_1 = require("@paperback/types");
 const GocTruyenTranhParser_1 = require("./GocTruyenTranhParser");
-const DOMAIN = 'https://goctruyentranhvui30.com/';
-const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev';
+const GocTruyenTranhSetting_1 = require("./GocTruyenTranhSetting");
 const Auth = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqbmkgcHJhdHR2b25kYSIsImNvbWljSWRzIjpbXSwicm9sZUlkIjpudWxsLCJncm91cElkIjpudWxsLCJhZG1pbiI6ZmFsc2UsInJhbmsiOjAsInBlcm1pc3Npb24iOltdLCJpZCI6IjAwMDExNjg0MzkiLCJ0ZWFtIjpmYWxzZSwiaWF0IjoxNzY3ODAzNDc4LCJlbWFpbCI6Im51bGwifQ.eWFypaV4dDZ_R5J9Gf0HqkbLaQDWCVwuja4yJJafl6KmPgaRk9TRHHX-0X94rP6xQtpeZRS25RNjOT0RpIdffg';
 exports.GocTruyenTranhInfo = {
-    version: '1.2.13',
+    version: '1.2.14',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     author: 'AlanNois',
-    authorWebsite: 'https://github.com.AlanNois/',
+    authorWebsite: 'https://github.com/AlanNois/',
     description: 'Extension that pulls manga from GocTruyenTranh',
-    websiteBaseURL: DOMAIN,
+    websiteBaseURL: `${GocTruyenTranhSetting_1.DEFAULT_BASE_URL}/`,
     contentRating: types_1.ContentRating.EVERYONE,
     sourceTags: [
         {
@@ -1435,11 +1434,16 @@ exports.GocTruyenTranhInfo = {
             type: types_1.BadgeColor.BLUE
         },
     ],
-    intents: types_1.SourceIntents.MANGA_CHAPTERS | types_1.SourceIntents.HOMEPAGE_SECTIONS | types_1.SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
+    intents: types_1.SourceIntents.MANGA_CHAPTERS |
+        types_1.SourceIntents.HOMEPAGE_SECTIONS |
+        types_1.SourceIntents.SETTINGS_UI |
+        types_1.SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
 };
 class GocTruyenTranh {
     constructor(cheerio) {
         this.cheerio = cheerio;
+        this.stateManager = App.createSourceStateManager();
+        this.parser = new GocTruyenTranhParser_1.Parser();
         this.requestManager = App.createRequestManager({
             requestsPerSecond: 4,
             requestTimeout: 50000,
@@ -1447,10 +1451,7 @@ class GocTruyenTranh {
                 interceptRequest: async (request) => {
                     request.headers = {
                         ...(request.headers ?? {}),
-                        ...{
-                            // 'referer': DOMAIN,
-                            'user-agent': await this.requestManager.getDefaultUserAgent(),
-                        }
+                        'user-agent': await this.requestManager.getDefaultUserAgent(),
                     };
                     return request;
                 },
@@ -1459,152 +1460,208 @@ class GocTruyenTranh {
                 }
             }
         });
-        this.parser = new GocTruyenTranhParser_1.Parser();
+    }
+    async getBaseUrl() {
+        return await (0, GocTruyenTranhSetting_1.getDomain)(this.stateManager);
+    }
+    async getSourceMenu() {
+        return App.createDUISection({
+            id: 'main',
+            header: 'Cài đặt nguồn GocTruyenTranh',
+            isHidden: false,
+            rows: async () => [
+                (0, GocTruyenTranhSetting_1.domainSettings)(this.stateManager),
+                (0, GocTruyenTranhSetting_1.resetSettings)(this.stateManager),
+            ],
+        });
+    }
+    cleanMangaId(mangaId) {
+        const cleaned = mangaId.replace(/^https?:\/\/[^/]+\/truyen\//i, '');
+        const [nameEn = '', comicId = ''] = cleaned.split('::');
+        return { nameEn, comicId };
     }
     getMangaShareUrl(mangaId) {
-        return `${DOMAIN}truyen/${mangaId.split('::')[0]}`;
+        const { nameEn } = this.cleanMangaId(mangaId);
+        return `${GocTruyenTranhSetting_1.DEFAULT_BASE_URL}/truyen/${nameEn}`;
     }
-    async DOMHTML(url) {
+    async DOMHTML(url, domain) {
         const request = App.createRequest({
-            url: url,
+            url,
             method: 'GET',
             headers: {
-                'referer': `${DOMAIN}`,
+                'referer': domain,
             }
         });
         const response = await this.requestManager.schedule(request, 1);
         this.CloudFlareError(response.status);
         return this.cheerio.load(response.data);
     }
-    async callAPI(url, xToken = '') {
+    async callAPI(url, domain, xToken = '') {
+        const headers = {
+            'referer': domain,
+        };
+        if (xToken) {
+            headers['x-token'] = xToken;
+        }
         const request = App.createRequest({
-            url: url,
+            url,
             method: 'GET',
-            headers: {
-                'referer': `${DOMAIN}`,
-                'x-token': xToken
-            }
+            headers,
         });
         const response = await this.requestManager.schedule(request, 1);
         this.CloudFlareError(response.status);
         return JSON.parse(response.data);
     }
-    async getXToken(url) {
+    async getXToken(url, domain) {
         const request = App.createRequest({
-            url: url,
+            url,
             method: 'GET',
             headers: {
-                'referer': `${DOMAIN}`,
+                'referer': domain,
                 'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7'
             }
         });
         const response = await this.requestManager.schedule(request, 2);
         this.CloudFlareError(response.status);
-        const xToken = (response.headers?.['set-cookie'] ?? response.headers?.['Set-Cookie']);
-        return xToken;
+        const rawCookie = response.headers?.['set-cookie'] ?? response.headers?.['Set-Cookie'];
+        if (Array.isArray(rawCookie)) {
+            return rawCookie.join('; ');
+        }
+        return typeof rawCookie === 'string' ? rawCookie : '';
     }
     async getMangaDetails(mangaId) {
-        const $ = await this.DOMHTML(`${DOMAIN}truyen/${mangaId.split('::')[0]}`);
-        return this.parser.parseMangaDetails($, mangaId, DOMAIN, PROXY_URL);
+        const domain = await this.getBaseUrl();
+        const { nameEn } = this.cleanMangaId(mangaId);
+        const $ = await this.DOMHTML(`${domain}truyen/${nameEn}`, domain);
+        return this.parser.parseMangaDetails($, mangaId, domain);
     }
     async getChapters(mangaId) {
-        const xToken = await this.getXToken(`${DOMAIN}truyen/${mangaId.split('::')[0]}`);
-        const json = await this.callAPI(`${DOMAIN}api/comic/${mangaId.split('::')[1]}/chapter?offset=0&limit=-1`, xToken);
+        const domain = await this.getBaseUrl();
+        const { nameEn, comicId } = this.cleanMangaId(mangaId);
+        let xToken = '';
+        try {
+            xToken = await this.getXToken(`${domain}truyen/${nameEn}`, domain);
+        }
+        catch {
+            // Continue without xToken if cookie header is absent
+        }
+        const json = await this.callAPI(`${domain}api/comic/${comicId}/chapter?offset=0&limit=-1`, domain, xToken);
         return this.parser.parseChapterList(json);
     }
     async getChapterDetails(mangaId, chapterId) {
-        // Extract manga ID and chapter number using destructuring
-        const nameEn = mangaId.split('::')[0];
-        const [mangaNumber, chapterNumber] = [mangaId.split('::')[1], chapterId.split('-')[1]];
-        // Combine manga ID and chapter number into a single query parameter
+        const domain = await this.getBaseUrl();
+        const { nameEn, comicId: mangaNumber } = this.cleanMangaId(mangaId);
+        const chapMatch = chapterId.match(/chuong-([\d.]+)/i);
+        const chapterNumber = chapMatch ? chapMatch[1] : (chapterId.split('-').pop() ?? chapterId);
         const comicId = `comicId=${mangaNumber}&chapterNumber=${chapterNumber}&nameEn=${nameEn}`;
         const width = `width=414&name=false|${nameEn}&number=${chapterNumber}&direct=false`;
-        const rpFXD = "localSessionId=";
-        // Simulate the normal request to the API
-        const rpSS = App.createRequest({
-            // url: `${DOMAIN}api/chapter/reportFixed?${rpFXD}`,
-            url: `${DOMAIN}api/chapter/reportFixed`,
-            method: 'POST',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty',
-                'accept': 'application/json, text/javascript, */*; q=0.01'
-            },
-            data: rpFXD
-        });
-        const rpSSResponse = await this.requestManager.schedule(rpSS, 1);
-        console.log(rpSSResponse.data);
-        const gCR = App.createRequest({
-            url: `${DOMAIN}api/user/getCountReminder`,
-            method: 'GET',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty'
-            }
-        });
-        const gCRResponse = await this.requestManager.schedule(gCR, 1);
-        console.log(gCRResponse.data);
-        const track = App.createRequest({
-            // url: `${DOMAIN}api/user/tracking?${width}`,
-            url: `${DOMAIN}api/user/tracking`,
-            method: 'POST',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty',
-                'accept': 'application/json, text/javascript, */*; q=0.01'
-            },
-            data: width
-        });
-        const trackResponse = await this.requestManager.schedule(track, 1);
-        console.log(trackResponse.data);
-        const xToken = await this.getXToken(`${DOMAIN}truyen/${mangaId.split('::')[0]}`);
-        const request = App.createRequest({
-            // url: `${DOMAIN}api/chapter/loadAll?${comicId}`,
-            url: `${DOMAIN}api/chapter/loadAll`,
-            method: 'POST',
-            headers: {
-                'referer': `${DOMAIN}truyen/${nameEn}/chuong-${chapterNumber}`,
-                'authorization': Auth,
-                'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                'x-requested-with': 'XMLHttpRequest',
-                'sec-fetch-site': 'same-origin',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-dest': 'empty',
-                'accept': 'application/json, text/javascript, */*; q=0.01',
-                'cookie': xToken
-            },
-            data: comicId
-        });
-        const response = await this.requestManager.schedule(request, 1);
-        const json = JSON.parse(response.data);
-        console.log(json);
-        const pages = this.parser.parseChapterDetails(json, null, DOMAIN);
+        const chapterReferer = `${domain}truyen/${nameEn}/chuong-${chapterNumber}`;
+        try {
+            await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/chapter/reportFixed`,
+                method: 'POST',
+                headers: {
+                    'referer': chapterReferer,
+                    'authorization': Auth,
+                    'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'x-requested-with': 'XMLHttpRequest',
+                    'accept': 'application/json, text/javascript, */*; q=0.01'
+                },
+                data: 'localSessionId='
+            }), 1);
+        }
+        catch {
+            // Non-critical tracking
+        }
+        try {
+            await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/user/getCountReminder`,
+                method: 'GET',
+                headers: {
+                    'referer': chapterReferer,
+                    'authorization': Auth,
+                    'x-requested-with': 'XMLHttpRequest',
+                }
+            }), 1);
+        }
+        catch {
+            // Non-critical tracking
+        }
+        try {
+            await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/user/tracking`,
+                method: 'POST',
+                headers: {
+                    'referer': chapterReferer,
+                    'authorization': Auth,
+                    'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'x-requested-with': 'XMLHttpRequest',
+                    'accept': 'application/json, text/javascript, */*; q=0.01'
+                },
+                data: width
+            }), 1);
+        }
+        catch {
+            // Non-critical tracking
+        }
+        let xToken = '';
+        try {
+            xToken = await this.getXToken(`${domain}truyen/${nameEn}`, domain);
+        }
+        catch {
+            // Continue without xToken
+        }
+        const headers = {
+            'referer': chapterReferer,
+            'authorization': Auth,
+            'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'x-requested-with': 'XMLHttpRequest',
+            'accept': 'application/json, text/javascript, */*; q=0.01',
+        };
+        if (xToken) {
+            headers['cookie'] = xToken;
+        }
+        let pages = [];
+        try {
+            const response = await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/chapter/loadAll`,
+                method: 'POST',
+                headers,
+                data: comicId
+            }), 1);
+            this.CloudFlareError(response.status);
+            const json = JSON.parse(response.data);
+            pages = this.parser.parseChapterDetails(json, null, domain);
+        }
+        catch {
+            // Fallback to /api/chapter/limitation
+        }
+        if (pages.length === 0) {
+            const fallbackRes = await this.requestManager.schedule(App.createRequest({
+                url: `${domain}api/chapter/limitation`,
+                method: 'POST',
+                headers,
+                data: `comicId=${mangaNumber}&chapterNumber=${chapterNumber}`
+            }), 1);
+            this.CloudFlareError(fallbackRes.status);
+            const fallbackJson = JSON.parse(fallbackRes.data);
+            pages = this.parser.parseChapterDetails(fallbackJson, null, domain);
+        }
         return App.createChapterDetails({
             id: chapterId,
-            mangaId: mangaId,
-            pages: pages,
+            mangaId,
+            pages,
         });
     }
     async getSearchResults(query, metadata) {
+        const domain = await this.getBaseUrl();
         const page = metadata?.page ?? 0;
         const tags = query.includedTags?.map(tag => tag.id) ?? [];
-        const url = query.title ? encodeURI(`${DOMAIN}api/comic/search?name=${query.title}`) : `${DOMAIN}api/comic/search/category?p=${page}&value=${tags[0]}`;
-        const json = await this.callAPI(url);
-        const tiles = this.parser.parseSearchResults(json, DOMAIN, PROXY_URL);
+        const url = query.title
+            ? encodeURI(`${domain}api/comic/search?name=${query.title}`)
+            : `${domain}api/comic/search/category?p=${page}&value=${tags[0]}`;
+        const json = await this.callAPI(url, domain);
+        const tiles = this.parser.parseSearchResults(json, domain);
         metadata = query.title ? undefined : { page: page + 1 };
         return App.createPagedResults({
             results: tiles,
@@ -1612,7 +1669,7 @@ class GocTruyenTranh {
         });
     }
     async getHomePageSections(sectionCallback) {
-        console.log('GocTruyenTranh Running...');
+        const domain = await this.getBaseUrl();
         const sections = [
             App.createHomeSection({ id: 'hot', title: 'TRUYỆN HOT NHẤT', containsMoreItems: true, type: types_1.HomeSectionType.singleRowNormal }),
             App.createHomeSection({ id: 'new_added', title: 'TRUYỆN MỚI', containsMoreItems: true, type: types_1.HomeSectionType.singleRowNormal }),
@@ -1623,50 +1680,41 @@ class GocTruyenTranh {
             let url;
             switch (section.id) {
                 case 'hot':
-                    url = `${DOMAIN}api/comic/search/view?p=0`;
+                    url = `${domain}api/comic/search/view?p=0`;
                     break;
                 case 'new_added':
-                    url = `${DOMAIN}api/comic/search/new?p=0`;
+                    url = `${domain}api/comic/search/new?p=0`;
                     break;
                 case 'new_updated':
-                    url = `${DOMAIN}api/comic/search/recent?p=0`;
+                    url = `${domain}api/comic/search/recent?p=0`;
                     break;
                 default:
                     throw new Error('Invalid home section ID');
             }
-            const json = await this.callAPI(url);
-            switch (section.id) {
-                case 'hot':
-                    section.items = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL).slice(0, 10);
-                    break;
-                case 'new_added':
-                    section.items = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL).slice(0, 10);
-                    break;
-                case 'new_updated':
-                    section.items = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL).slice(0, 10);
-                    break;
-            }
+            const json = await this.callAPI(url, domain);
+            section.items = this.parser.parseViewMoreItems(json, domain).slice(0, 10);
             sectionCallback(section);
         }
     }
     async getViewMoreItems(homepageSectionId, metadata) {
+        const domain = await this.getBaseUrl();
         const page = metadata?.page ?? 0;
         let url;
         switch (homepageSectionId) {
             case 'hot':
-                url = `${DOMAIN}api/comic/search/view?p=${page}`;
+                url = `${domain}api/comic/search/view?p=${page}`;
                 break;
             case 'new_added':
-                url = `${DOMAIN}api/comic/search/new?p=${page}`;
+                url = `${domain}api/comic/search/new?p=${page}`;
                 break;
             case 'new_updated':
-                url = `${DOMAIN}api/comic/search/recent?p=${page}`;
+                url = `${domain}api/comic/search/recent?p=${page}`;
                 break;
             default:
                 throw new Error('Requested to getViewMoreItems for a section ID which doesn\'t exist');
         }
-        const json = await this.callAPI(url);
-        const tiles = this.parser.parseViewMoreItems(json, DOMAIN, PROXY_URL);
+        const json = await this.callAPI(url, domain);
+        const tiles = this.parser.parseViewMoreItems(json, domain);
         metadata = { page: page + 1 };
         return App.createPagedResults({
             results: tiles,
@@ -1674,22 +1722,24 @@ class GocTruyenTranh {
         });
     }
     async getSearchTags() {
-        const url = `${DOMAIN}api/category`;
-        const json = await this.callAPI(url);
+        const domain = await this.getBaseUrl();
+        const url = `${domain}api/category`;
+        const json = await this.callAPI(url, domain);
         return this.parser.parseTags(json);
     }
     CloudFlareError(status) {
         if (status == 503 || status == 403) {
-            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to home page ${GocTruyenTranh.name} source and press the cloud icon.`);
+            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to home page ${exports.GocTruyenTranhInfo.name} source and press the cloud icon.`);
         }
     }
     async getCloudflareBypassRequestAsync() {
+        const domain = await this.getBaseUrl();
         return App.createRequest({
-            url: DOMAIN,
+            url: `${domain}trang-chu`,
             method: 'GET',
             headers: {
-                'referer': DOMAIN,
-                'origin': DOMAIN,
+                'referer': domain,
+                'origin': domain.replace(/\/+$/, ''),
                 'user-agent': await this.requestManager.getDefaultUserAgent()
             }
         });
@@ -1697,7 +1747,7 @@ class GocTruyenTranh {
 }
 exports.GocTruyenTranh = GocTruyenTranh;
 
-},{"./GocTruyenTranhParser":71,"@paperback/types":61}],71:[function(require,module,exports){
+},{"./GocTruyenTranhParser":71,"./GocTruyenTranhSetting":72,"@paperback/types":61}],71:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -1724,14 +1774,16 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Parser = void 0;
-const entities = __importStar(require("entities")); //Import package for decoding HTML entities
+const entities = __importStar(require("entities"));
 class Parser {
     convertTime(timeAgo) {
+        if (!timeAgo)
+            return new Date();
         let time;
         let trimmed = Number((/\d*/.exec(timeAgo) ?? [])[0]);
         trimmed = (trimmed == 0 && timeAgo.includes('a')) ? 1 : trimmed;
         if (timeAgo.includes('giây') || timeAgo.includes('secs')) {
-            time = new Date(Date.now() - trimmed * 1000); // => mili giây (1000 ms = 1s)
+            time = new Date(Date.now() - trimmed * 1000);
         }
         else if (timeAgo.includes('phút')) {
             time = new Date(Date.now() - trimmed * 60000);
@@ -1751,61 +1803,75 @@ class Parser {
         else if (timeAgo.includes('năm')) {
             time = new Date(Date.now() - trimmed * 31556952000);
         }
-        else {
-            if (timeAgo.includes(':')) {
-                const split = timeAgo.split(' ');
-                const H = split[0]; //vd => 21:08
-                const D = split[1]; //vd => 25/08 
-                const fixD = String(D).split('/');
-                const finalD = fixD[1] + '/' + fixD[0] + '/' + new Date().getFullYear();
-                time = new Date(finalD + ' ' + H);
-            }
-            else {
-                const split = timeAgo.split('-'); //vd => 05/12/18
-                time = new Date(split[1] + '/' + split[0] + '/' + split[2]);
-            }
+        else if (timeAgo.includes(':')) {
+            const split = timeAgo.split(' ');
+            const H = split[0];
+            const D = split[1];
+            const fixD = String(D).split('/');
+            const finalD = fixD[1] + '/' + fixD[0] + '/' + new Date().getFullYear();
+            time = new Date(finalD + ' ' + H);
         }
-        return time;
+        else {
+            const split = timeAgo.split('-');
+            time = new Date(split[1] + '/' + split[0] + '/' + split[2]);
+        }
+        return isNaN(time.getTime()) ? new Date() : time;
     }
-    parseMangaDetails($, mangaId, DOMAIN, proxyUrl) {
+    normalizeImageUrl(raw, DOMAIN) {
+        if (!raw)
+            return '';
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed === 'undefined' || trimmed === 'null')
+            return '';
+        const full = trimmed.startsWith('http://') || trimmed.startsWith('https://')
+            ? trimmed
+            : trimmed.startsWith('//')
+                ? `https:${trimmed}`
+                : `${DOMAIN.replace(/\/+$/, '')}/${trimmed.replace(/^\/+/, '')}`;
+        return encodeURI(full).replace(/([^:]\/)\/+/g, '$1');
+    }
+    parseMangaDetails($, mangaId, DOMAIN) {
         const tags = [];
         $('.group-content a').each((_, obj) => {
-            const label = $('span:nth-child(2)', obj).text().trim();
+            const label = $('span:nth-child(2)', obj).text().trim() || $(obj).text().trim();
             const id = $(obj).attr('href')?.trim().split('=')[1] ?? label;
-            tags.push(App.createTag({ label, id }));
+            if (label) {
+                tags.push(App.createTag({ label, id }));
+            }
         });
-        const titleText = $('.v-card-title').text().trim()
+        const cleanSlug = mangaId.replace(/^https?:\/\/[^/]+\/truyen\//i, '').split('::')[0];
+        const titleText = $('.v-card-title').first().text().trim()
             || $('meta[property="og:title"]').attr('content')?.trim()
-            || $('h1').text().trim()
-            || mangaId.split('::')[0];
+            || $('h1').first().text().trim()
+            || cleanSlug;
         const titles = [this.decodeHTMLEntity(titleText)];
-        let author, artist;
+        let author = '';
+        let artist = '';
         let status = '';
         $('.information-section > div').each((_, obj) => {
-            switch ($(obj).text().trim().split('\n')[0]) {
+            const lines = $(obj).text().trim().split('\n').map((s) => s.trim()).filter(Boolean);
+            switch (lines[0]) {
                 case 'Tác giả:':
-                    author = String($(obj).text().split('\n')[1]).trim();
-                    artist = String($(obj).text().split('\n')[1]).trim();
+                    author = lines[1] ?? '';
+                    artist = lines[1] ?? '';
                     break;
                 case 'Trạng thái:':
-                    status = String($(obj).text().split('\n')[1]).trim();
+                    status = lines[1] ?? '';
                     break;
             }
         });
-        let rawImage = $('meta[property="og:image"]').attr('content')?.trim()
-            || $('.v-image > img').attr('src')
-            || $('.v-image img').attr('src')
+        const rawImage = $('.v-image > img').first().attr('src')
+            || $('.v-image > img').first().attr('data-src')
+            || $('.v-image img').first().attr('src')
+            || $('.v-img__img').first().attr('src')
+            || $('meta[property="og:image"]').attr('content')
             || '';
-        if (rawImage && rawImage.indexOf('http') === -1) {
-            rawImage = DOMAIN + rawImage;
-        }
-        const fullImage = encodeURI(rawImage).replace(/([^:]\/)\/+/g, '$1');
-        const image = proxyUrl && fullImage ? `${proxyUrl}/?url=${encodeURIComponent(fullImage)}` : fullImage;
+        const image = this.normalizeImageUrl(rawImage, DOMAIN);
         const desc = this.decodeHTMLEntity($('.v-card-text.pt-1.px-4.pb-4.text-secondary.font-weight-medium').text().trim()
             || $('meta[property="og:description"]').attr('content')?.trim()
             || '');
-        const rating = parseFloat($('.pr-3 > b').text().trim());
-        const finalRating = Number.isNaN(rating) ? 0 : rating;
+        const ratingRaw = parseFloat($('.pr-3 > b').text().trim());
+        const rating = Number.isNaN(ratingRaw) ? 0 : ratingRaw;
         return App.createSourceManga({
             id: mangaId,
             mangaInfo: App.createMangaInfo({
@@ -1815,26 +1881,27 @@ class Parser {
                 author,
                 artist,
                 status,
-                rating: finalRating,
+                rating,
                 tags: [App.createTagSection({ id: '0', label: 'genres', tags })]
             })
         });
     }
     parseChapterList(json) {
         const chapters = [];
-        for (const obj of json.result.chapters) {
+        const list = json?.result?.chapters ?? [];
+        for (const obj of list) {
             const chapNum = parseFloat(obj.numberChapter);
             const id = `chuong-${chapNum}`;
-            const timeStr = obj.stringUpdateTime;
+            const timeStr = obj.stringUpdateTime ?? '';
             const time = this.convertTime(timeStr);
-            let name = (obj.name && obj.name !== 'N/A') ? obj.name.trim() : undefined;
+            let name = (obj.name && obj.name !== 'N/A') ? String(obj.name).trim() : undefined;
             if (name && (name.toLowerCase() === 'no title' || name.toLowerCase() === 'null' || name.toLowerCase() === 'n/a')) {
                 name = undefined;
             }
-            const group = `${obj.viewCount} lượt xem`;
+            const group = obj.viewCount !== undefined ? `${obj.viewCount} lượt xem` : undefined;
             chapters.push(App.createChapter({
                 id,
-                chapNum,
+                chapNum: isNaN(chapNum) ? 0 : chapNum,
                 name,
                 langCode: '🇻🇳',
                 time,
@@ -1845,80 +1912,80 @@ class Parser {
     }
     parseChapterDetails(json, $, DOMAIN) {
         const pages = [];
-        if (json == null) {
-            $('.image-section > .img-block > img').each((_, obj) => {
-                if (!obj.attribs['src'])
+        if (json == null && $) {
+            $('.image-section > .img-block > img, .view-section > .viewer > img').each((_, obj) => {
+                const src = obj.attribs?.['src'] || obj.attribs?.['data-src'];
+                if (!src)
                     return;
-                const link = obj.attribs['src'];
-                pages.push(String(link));
+                const url = this.normalizeImageUrl(src, DOMAIN);
+                if (url)
+                    pages.push(url);
             });
         }
-        else {
-            try {
-                for (const img of json.result.data) {
-                    const imgStr = img.indexOf('https') === -1 ? DOMAIN + img : img;
-                    const encodedImg = String(imgStr ?? '').replace(/([^:]\/)\/+/g, '$1');
-                    pages.push(encodedImg);
-                }
-            }
-            catch {
-                throw new Error(json);
+        else if (json?.result?.data) {
+            for (const img of json.result.data) {
+                const url = this.normalizeImageUrl(String(img ?? ''), DOMAIN);
+                if (url)
+                    pages.push(url);
             }
         }
         return pages;
     }
-    parseSearchResults(json, DOMAIN, proxyUrl) {
+    parseSearchResults(json, DOMAIN) {
         const tiles = [];
-        const array = json.result.data ?? json.result;
+        const array = json?.result?.data ?? json?.result ?? [];
         for (const obj of array) {
-            const title = obj.name;
-            const subtitle = `Chương ${obj.chapterLatest[0]}`;
-            const imageRaw = obj.photo;
+            const title = this.decodeHTMLEntity(obj.name ?? '');
+            const latest = Array.isArray(obj.chapterLatest) && obj.chapterLatest.length > 0
+                ? `Chương ${obj.chapterLatest[0]}`
+                : undefined;
+            const image = this.normalizeImageUrl(obj.photo, DOMAIN);
             const mangaId = `${obj.nameEn}::${obj.id}`;
-            const fullImage = encodeURI(imageRaw.indexOf('https') === -1 ? DOMAIN + imageRaw : imageRaw).replace(/([^:]\/)\/+/g, '$1') ?? '';
-            const image = proxyUrl ? `${proxyUrl}/?url=${encodeURIComponent(fullImage)}` : fullImage;
             tiles.push(App.createPartialSourceManga({
                 mangaId,
                 image,
                 title,
-                subtitle
+                subtitle: latest
             }));
         }
         return tiles;
     }
-    parseViewMoreItems(json, DOMAIN, proxyUrl) {
+    parseViewMoreItems(json, DOMAIN) {
         const manga = [];
-        const collectedIds = [];
-        for (const obj of json.result.data) {
-            const title = obj.name;
-            const subtitle = 'Chương ' + obj.chapterLatest[0];
-            const imageRaw = obj.photo;
+        const collectedIds = new Set();
+        const array = json?.result?.data ?? [];
+        for (const obj of array) {
+            const title = this.decodeHTMLEntity(obj.name ?? '');
+            const latest = Array.isArray(obj.chapterLatest) && obj.chapterLatest.length > 0
+                ? `Chương ${obj.chapterLatest[0]}`
+                : undefined;
+            const image = this.normalizeImageUrl(obj.photo, DOMAIN);
             const mangaId = `${obj.nameEn}::${obj.id}`;
-            if (!collectedIds.includes(mangaId)) {
-                const fullImage = encodeURI(imageRaw.indexOf('https') === -1 ? DOMAIN + imageRaw : imageRaw).replace(/([^:]\/)\/+/g, '$1') ?? '';
-                const image = proxyUrl ? `${proxyUrl}/?url=${encodeURIComponent(fullImage)}` : fullImage;
+            if (!collectedIds.has(mangaId)) {
+                collectedIds.add(mangaId);
                 manga.push(App.createPartialSourceManga({
                     mangaId,
                     image,
                     title,
-                    subtitle,
+                    subtitle: latest,
                 }));
-                collectedIds.push(mangaId);
             }
         }
         return manga;
     }
     parseTags(json) {
         const tags = [];
-        for (const obj of json.result) {
+        const list = json?.result ?? [];
+        for (const obj of list) {
             const label = obj.name;
-            const id = obj.id;
-            tags.push(App.createTag({ label, id }));
+            const id = String(obj.id);
+            if (label && id) {
+                tags.push(App.createTag({ label, id }));
+            }
         }
-        const tagSections = [
-            App.createTagSection({ id: '0', label: 'Thể loại', tags: tags.map(x => App.createTag(x)) }),
+        return [
+            App.createTagSection({ id: '0', label: 'Thể loại', tags }),
         ];
-        return tagSections;
     }
     decodeHTMLEntity(str) {
         return entities.decodeHTML(str);
@@ -1926,5 +1993,55 @@ class Parser {
 }
 exports.Parser = Parser;
 
-},{"entities":69}]},{},[70])(70)
+},{"entities":69}],72:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.resetSettings = exports.domainSettings = exports.getDomain = exports.DEFAULT_BASE_URL = void 0;
+exports.DEFAULT_BASE_URL = 'https://goctruyentranhvui41.com';
+const getDomain = async (stateManager) => {
+    const saved = await stateManager.retrieve('baseUrl');
+    const base = (saved ?? exports.DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
+    return `${base}/`;
+};
+exports.getDomain = getDomain;
+const domainSettings = (stateManager) => {
+    return App.createDUINavigationButton({
+        id: 'domain_settings',
+        label: 'Cài đặt nguồn',
+        form: App.createDUIForm({
+            sections: async () => [
+                App.createDUISection({
+                    isHidden: false,
+                    id: 'content',
+                    rows: async () => [
+                        App.createDUIInputField({
+                            id: 'baseUrl',
+                            label: 'URL cơ sở (Domain)',
+                            value: App.createDUIBinding({
+                                get: async () => (await (0, exports.getDomain)(stateManager)).replace(/\/+$/, ''),
+                                set: async (value) => {
+                                    const trimmed = value.trim().replace(/\/+$/, '');
+                                    await stateManager.store('baseUrl', trimmed || exports.DEFAULT_BASE_URL);
+                                },
+                            }),
+                        }),
+                    ],
+                }),
+            ],
+        }),
+    });
+};
+exports.domainSettings = domainSettings;
+function resetSettings(stateManager) {
+    return App.createDUIButton({
+        id: 'reset',
+        label: 'Đặt lại mặc định',
+        onTap: async () => {
+            await stateManager.store('baseUrl', exports.DEFAULT_BASE_URL);
+        },
+    });
+}
+exports.resetSettings = resetSettings;
+
+},{}]},{},[70])(70)
 });
