@@ -1420,7 +1420,7 @@ const GocTruyenTranhParser_1 = require("./GocTruyenTranhParser");
 const GocTruyenTranhSetting_1 = require("./GocTruyenTranhSetting");
 const Auth = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqbmkgcHJhdHR2b25kYSIsImNvbWljSWRzIjpbXSwicm9sZUlkIjpudWxsLCJncm91cElkIjpudWxsLCJhZG1pbiI6ZmFsc2UsInJhbmsiOjAsInBlcm1pc3Npb24iOltdLCJpZCI6IjAwMDExNjg0MzkiLCJ0ZWFtIjpmYWxzZSwiaWF0IjoxNzY3ODAzNDc4LCJlbWFpbCI6Im51bGwifQ.eWFypaV4dDZ_R5J9Gf0HqkbLaQDWCVwuja4yJJafl6KmPgaRk9TRHHX-0X94rP6xQtpeZRS25RNjOT0RpIdffg';
 exports.GocTruyenTranhInfo = {
-    version: '1.2.16',
+    version: '1.2.17',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -1826,7 +1826,11 @@ class Parser {
             : trimmed.startsWith('//')
                 ? `https:${trimmed}`
                 : `${DOMAIN.replace(/\/+$/, '')}/${trimmed.replace(/^\/+/, '')}`;
-        return encodeURI(full).replace(/([^:]\/)\/+/g, '$1');
+        const cleaned = full.replace(/([^:]\/)\/+/g, '$1');
+        if (/[^\x00-\x7F]/.test(cleaned) || /\s/.test(cleaned)) {
+            return encodeURI(cleaned);
+        }
+        return cleaned;
     }
     parseMangaDetails($, mangaId, DOMAIN) {
         const tags = [];
