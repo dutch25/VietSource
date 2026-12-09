@@ -7,7 +7,8 @@
     "scripts": {
         "bundle": "npx paperback bundle",
         "serve": "npx paperback serve",
-        "dev": "npx nodemon --watch \"**/*.ts\" --ext \"js ts\" --exec \"npm run serve\""
+        "dev": "npx nodemon --watch \"**/*.ts\" --ext \"js ts\" --exec \"npm run serve\"",
+        "test:source": "ts-node --transpile-only scripts/test-source.ts"
     },
     "dependencies": {
         "@paperback/toolchain": "0.8.0-alpha.47",
