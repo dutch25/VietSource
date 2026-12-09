@@ -46,7 +46,7 @@ export class Parser {
     private normalizeImageUrl(raw: string | undefined, DOMAIN: string): string {
         if (!raw) return '';
         const trimmed = raw.trim();
-        if (!trimmed || trimmed === 'undefined' || trimmed === 'null') return '';
+        if (!trimmed || trimmed === 'undefined' || trimmed === 'null' || trimmed.startsWith('data:')) return '';
         const full = trimmed.startsWith('http://') || trimmed.startsWith('https://')
             ? trimmed
             : trimmed.startsWith('//')
@@ -89,11 +89,11 @@ export class Parser {
             }
         });
 
-        const rawImage = $('.v-image > img').first().attr('src')
+        const rawImage = $('meta[property="og:image"]').attr('content')
+            || $('.v-image > img').first().attr('src')
             || $('.v-image > img').first().attr('data-src')
             || $('.v-image img').first().attr('src')
             || $('.v-img__img').first().attr('src')
-            || $('meta[property="og:image"]').attr('content')
             || '';
         const image = this.normalizeImageUrl(rawImage, DOMAIN);
 

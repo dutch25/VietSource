@@ -33,7 +33,7 @@ import {
 const Auth = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqbmkgcHJhdHR2b25kYSIsImNvbWljSWRzIjpbXSwicm9sZUlkIjpudWxsLCJncm91cElkIjpudWxsLCJhZG1pbiI6ZmFsc2UsInJhbmsiOjAsInBlcm1pc3Npb24iOltdLCJpZCI6IjAwMDExNjg0MzkiLCJ0ZWFtIjpmYWxzZSwiaWF0IjoxNzY3ODAzNDc4LCJlbWFpbCI6Im51bGwifQ.eWFypaV4dDZ_R5J9Gf0HqkbLaQDWCVwuja4yJJafl6KmPgaRk9TRHHX-0X94rP6xQtpeZRS25RNjOT0RpIdffg';
 
 export const GocTruyenTranhInfo: SourceInfo = {
-    version: '1.2.15',
+    version: '1.2.16',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -70,8 +70,11 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
         requestTimeout: 50000,
         interceptor: {
             interceptRequest: async (request: Request): Promise<Request> => {
+                const domain = await this.getBaseUrl();
+                const hasReferer = Boolean(request.headers?.['referer'] || request.headers?.['Referer']);
                 request.headers = {
                     ...(request.headers ?? {}),
+                    ...(hasReferer ? {} : { 'referer': domain }),
                     'user-agent': await this.requestManager.getDefaultUserAgent(),
                 };
                 return request;
