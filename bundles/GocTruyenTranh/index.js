@@ -1420,7 +1420,7 @@ const GocTruyenTranhParser_1 = require("./GocTruyenTranhParser");
 const GocTruyenTranhSetting_1 = require("./GocTruyenTranhSetting");
 const Auth = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqbmkgcHJhdHR2b25kYSIsImNvbWljSWRzIjpbXSwicm9sZUlkIjpudWxsLCJncm91cElkIjpudWxsLCJhZG1pbiI6ZmFsc2UsInJhbmsiOjAsInBlcm1pc3Npb24iOltdLCJpZCI6IjAwMDExNjg0MzkiLCJ0ZWFtIjpmYWxzZSwiaWF0IjoxNzY3ODAzNDc4LCJlbWFpbCI6Im51bGwifQ.eWFypaV4dDZ_R5J9Gf0HqkbLaQDWCVwuja4yJJafl6KmPgaRk9TRHHX-0X94rP6xQtpeZRS25RNjOT0RpIdffg';
 exports.GocTruyenTranhInfo = {
-    version: '1.2.17',
+    version: '1.2.18',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -1896,7 +1896,8 @@ class Parser {
             const id = `chuong-${chapNum}`;
             const timeStr = obj.stringUpdateTime ?? '';
             const time = this.convertTime(timeStr);
-            const name = (obj.name && obj.name !== 'N/A') ? String(obj.name).trim() : '';
+            const rawName = (obj.name && obj.name !== 'N/A' && obj.name !== 'null') ? String(obj.name).trim() : '';
+            const name = rawName || `Chương ${isNaN(chapNum) ? (obj.numberChapter ?? '') : chapNum}`.trim();
             const group = `${obj.viewCount ?? 0} lượt xem`;
             chapters.push(App.createChapter({
                 id,
