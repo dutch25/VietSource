@@ -33,7 +33,7 @@ import {
 const Auth = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqbmkgcHJhdHR2b25kYSIsImNvbWljSWRzIjpbXSwicm9sZUlkIjpudWxsLCJncm91cElkIjpudWxsLCJhZG1pbiI6ZmFsc2UsInJhbmsiOjAsInBlcm1pc3Npb24iOltdLCJpZCI6IjAwMDExNjg0MzkiLCJ0ZWFtIjpmYWxzZSwiaWF0IjoxNzY3ODAzNDc4LCJlbWFpbCI6Im51bGwifQ.eWFypaV4dDZ_R5J9Gf0HqkbLaQDWCVwuja4yJJafl6KmPgaRk9TRHHX-0X94rP6xQtpeZRS25RNjOT0RpIdffg';
 
 export const GocTruyenTranhInfo: SourceInfo = {
-    version: '1.2.14',
+    version: '1.2.15',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -192,6 +192,9 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
                     'authorization': Auth,
                     'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
                     'x-requested-with': 'XMLHttpRequest',
+                    'sec-fetch-site': 'same-origin',
+                    'sec-fetch-mode': 'cors',
+                    'sec-fetch-dest': 'empty',
                     'accept': 'application/json, text/javascript, */*; q=0.01'
                 },
                 data: 'localSessionId='
@@ -208,6 +211,9 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
                     'referer': chapterReferer,
                     'authorization': Auth,
                     'x-requested-with': 'XMLHttpRequest',
+                    'sec-fetch-site': 'same-origin',
+                    'sec-fetch-mode': 'cors',
+                    'sec-fetch-dest': 'empty'
                 }
             }), 1);
         } catch {
@@ -223,6 +229,9 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
                     'authorization': Auth,
                     'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
                     'x-requested-with': 'XMLHttpRequest',
+                    'sec-fetch-site': 'same-origin',
+                    'sec-fetch-mode': 'cors',
+                    'sec-fetch-dest': 'empty',
                     'accept': 'application/json, text/javascript, */*; q=0.01'
                 },
                 data: width
@@ -243,38 +252,24 @@ export class GocTruyenTranh implements SearchResultsProviding, MangaProviding, C
             'authorization': Auth,
             'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
             'x-requested-with': 'XMLHttpRequest',
+            'sec-fetch-site': 'same-origin',
+            'sec-fetch-mode': 'cors',
+            'sec-fetch-dest': 'empty',
             'accept': 'application/json, text/javascript, */*; q=0.01',
         };
         if (xToken) {
             headers['cookie'] = xToken;
         }
 
-        let pages: string[] = [];
-        try {
-            const response = await this.requestManager.schedule(App.createRequest({
-                url: `${domain}api/chapter/loadAll`,
-                method: 'POST',
-                headers,
-                data: comicId
-            }), 1);
-            this.CloudFlareError(response.status);
-            const json = JSON.parse(response.data as string);
-            pages = this.parser.parseChapterDetails(json, null, domain);
-        } catch {
-            // Fallback to /api/chapter/limitation
-        }
-
-        if (pages.length === 0) {
-            const fallbackRes = await this.requestManager.schedule(App.createRequest({
-                url: `${domain}api/chapter/limitation`,
-                method: 'POST',
-                headers,
-                data: `comicId=${mangaNumber}&chapterNumber=${chapterNumber}`
-            }), 1);
-            this.CloudFlareError(fallbackRes.status);
-            const fallbackJson = JSON.parse(fallbackRes.data as string);
-            pages = this.parser.parseChapterDetails(fallbackJson, null, domain);
-        }
+        const response = await this.requestManager.schedule(App.createRequest({
+            url: `${domain}api/chapter/loadAll`,
+            method: 'POST',
+            headers,
+            data: comicId
+        }), 1);
+        this.CloudFlareError(response.status);
+        const json = JSON.parse(response.data as string);
+        const pages = this.parser.parseChapterDetails(json, null, domain);
 
         return App.createChapterDetails({
             id: chapterId,

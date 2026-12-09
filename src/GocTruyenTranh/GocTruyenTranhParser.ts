@@ -129,11 +129,8 @@ export class Parser {
             const id = `chuong-${chapNum}`;
             const timeStr = obj.stringUpdateTime ?? '';
             const time = this.convertTime(timeStr);
-            let name: string | undefined = (obj.name && obj.name !== 'N/A') ? String(obj.name).trim() : undefined;
-            if (name && (name.toLowerCase() === 'no title' || name.toLowerCase() === 'null' || name.toLowerCase() === 'n/a')) {
-                name = undefined;
-            }
-            const group = obj.viewCount !== undefined ? `${obj.viewCount} lượt xem` : undefined;
+            const name = (obj.name && obj.name !== 'N/A') ? String(obj.name).trim() : '';
+            const group = `${obj.viewCount ?? 0} lượt xem`;
             chapters.push(App.createChapter({
                 id,
                 chapNum: isNaN(chapNum) ? 0 : chapNum,

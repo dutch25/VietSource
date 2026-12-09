@@ -1420,7 +1420,7 @@ const GocTruyenTranhParser_1 = require("./GocTruyenTranhParser");
 const GocTruyenTranhSetting_1 = require("./GocTruyenTranhSetting");
 const Auth = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJqbmkgcHJhdHR2b25kYSIsImNvbWljSWRzIjpbXSwicm9sZUlkIjpudWxsLCJncm91cElkIjpudWxsLCJhZG1pbiI6ZmFsc2UsInJhbmsiOjAsInBlcm1pc3Npb24iOltdLCJpZCI6IjAwMDExNjg0MzkiLCJ0ZWFtIjpmYWxzZSwiaWF0IjoxNzY3ODAzNDc4LCJlbWFpbCI6Im51bGwifQ.eWFypaV4dDZ_R5J9Gf0HqkbLaQDWCVwuja4yJJafl6KmPgaRk9TRHHX-0X94rP6xQtpeZRS25RNjOT0RpIdffg';
 exports.GocTruyenTranhInfo = {
-    version: '1.2.14',
+    version: '1.2.15',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -1565,6 +1565,9 @@ class GocTruyenTranh {
                     'authorization': Auth,
                     'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
                     'x-requested-with': 'XMLHttpRequest',
+                    'sec-fetch-site': 'same-origin',
+                    'sec-fetch-mode': 'cors',
+                    'sec-fetch-dest': 'empty',
                     'accept': 'application/json, text/javascript, */*; q=0.01'
                 },
                 data: 'localSessionId='
@@ -1581,6 +1584,9 @@ class GocTruyenTranh {
                     'referer': chapterReferer,
                     'authorization': Auth,
                     'x-requested-with': 'XMLHttpRequest',
+                    'sec-fetch-site': 'same-origin',
+                    'sec-fetch-mode': 'cors',
+                    'sec-fetch-dest': 'empty'
                 }
             }), 1);
         }
@@ -1596,6 +1602,9 @@ class GocTruyenTranh {
                     'authorization': Auth,
                     'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
                     'x-requested-with': 'XMLHttpRequest',
+                    'sec-fetch-site': 'same-origin',
+                    'sec-fetch-mode': 'cors',
+                    'sec-fetch-dest': 'empty',
                     'accept': 'application/json, text/javascript, */*; q=0.01'
                 },
                 data: width
@@ -1616,37 +1625,23 @@ class GocTruyenTranh {
             'authorization': Auth,
             'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
             'x-requested-with': 'XMLHttpRequest',
+            'sec-fetch-site': 'same-origin',
+            'sec-fetch-mode': 'cors',
+            'sec-fetch-dest': 'empty',
             'accept': 'application/json, text/javascript, */*; q=0.01',
         };
         if (xToken) {
             headers['cookie'] = xToken;
         }
-        let pages = [];
-        try {
-            const response = await this.requestManager.schedule(App.createRequest({
-                url: `${domain}api/chapter/loadAll`,
-                method: 'POST',
-                headers,
-                data: comicId
-            }), 1);
-            this.CloudFlareError(response.status);
-            const json = JSON.parse(response.data);
-            pages = this.parser.parseChapterDetails(json, null, domain);
-        }
-        catch {
-            // Fallback to /api/chapter/limitation
-        }
-        if (pages.length === 0) {
-            const fallbackRes = await this.requestManager.schedule(App.createRequest({
-                url: `${domain}api/chapter/limitation`,
-                method: 'POST',
-                headers,
-                data: `comicId=${mangaNumber}&chapterNumber=${chapterNumber}`
-            }), 1);
-            this.CloudFlareError(fallbackRes.status);
-            const fallbackJson = JSON.parse(fallbackRes.data);
-            pages = this.parser.parseChapterDetails(fallbackJson, null, domain);
-        }
+        const response = await this.requestManager.schedule(App.createRequest({
+            url: `${domain}api/chapter/loadAll`,
+            method: 'POST',
+            headers,
+            data: comicId
+        }), 1);
+        this.CloudFlareError(response.status);
+        const json = JSON.parse(response.data);
+        const pages = this.parser.parseChapterDetails(json, null, domain);
         return App.createChapterDetails({
             id: chapterId,
             mangaId,
@@ -1894,11 +1889,8 @@ class Parser {
             const id = `chuong-${chapNum}`;
             const timeStr = obj.stringUpdateTime ?? '';
             const time = this.convertTime(timeStr);
-            let name = (obj.name && obj.name !== 'N/A') ? String(obj.name).trim() : undefined;
-            if (name && (name.toLowerCase() === 'no title' || name.toLowerCase() === 'null' || name.toLowerCase() === 'n/a')) {
-                name = undefined;
-            }
-            const group = obj.viewCount !== undefined ? `${obj.viewCount} lượt xem` : undefined;
+            const name = (obj.name && obj.name !== 'N/A') ? String(obj.name).trim() : '';
+            const group = `${obj.viewCount ?? 0} lượt xem`;
             chapters.push(App.createChapter({
                 id,
                 chapNum: isNaN(chapNum) ? 0 : chapNum,
