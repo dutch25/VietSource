@@ -18,7 +18,7 @@ import { Parser } from './VietManhwaParser';
 import { domainSettings, getDomain, resetSettings, DEFAULT_BASE_URL } from './VietManhwaSetting';
 
 export const VietManhwaInfo: SourceInfo = {
-    version: '1.0.2',
+    version: '1.0.3',
     name: 'VietManhwa',
     icon: 'icon.png',
     author: 'Dutch25',

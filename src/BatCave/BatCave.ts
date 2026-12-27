@@ -32,7 +32,7 @@ interface ChapterApiResponse {
 }
 
 export const BatCaveInfo: SourceInfo = {
-    version: '1.0.4',
+    version: '1.0.5',
     name: 'BatCave',
     icon: 'icon.png',
     author: 'Dutch25',

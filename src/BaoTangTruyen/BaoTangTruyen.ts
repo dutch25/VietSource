@@ -25,7 +25,7 @@ import {
 } from './BaoTangTruyenSetting';
 
 export const BaoTangTruyenInfo: SourceInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'BaoTangTruyen',
     icon: 'icon.png',
     author: 'Dutch25',

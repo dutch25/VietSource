@@ -38,7 +38,7 @@ export const isLastPage = ($: CheerioAPI): boolean => {
 };
 
 export const TruyenQQInfo: SourceInfo = {
-    version: '1.1.7',
+    version: '1.1.8',
     name: 'TruyenQQ',
     icon: 'icon.png',
     author: 'AlanNois',

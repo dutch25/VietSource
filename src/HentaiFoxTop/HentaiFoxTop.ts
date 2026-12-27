@@ -26,7 +26,7 @@ import {
 } from './HentaiFoxTopSetting';
 
 export const HentaiFoxTopInfo: SourceInfo = {
-    version: '1.0.3',
+    version: '1.0.4',
     name: 'HentaiFoxTop',
     icon: 'icon.png',
     author: 'Dutch25',

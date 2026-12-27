@@ -30,7 +30,7 @@ import {
 const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev';
 
 export const Tranh18Info: SourceInfo = {
-    version: '1.0.6',
+    version: '1.0.7',
     name: 'Tranh18',
     icon: 'icon.png',
     author: 'Dutch25',

@@ -1,8 +1,6 @@
 import {
-    CloudflareError,
     ContentRating,
     ExtensionInfo,
-    PaperbackInterceptor,
     SearchQuery,
     SourceBadge,
     SourceIntents,
@@ -12,7 +10,6 @@ import {
     BadgeColor,
     CompatWrapper,
     ContentRating as LegacyContentRating,
-    convert08RequestTo09Request,
     SourceInfo as LegacySourceInfo,
     SourceIntents as LegacySourceIntents,
 } from '@paperback/types/lib/compat/0.8';
@@ -85,31 +82,6 @@ export function wrap08Extension(legacyInfo: LegacySourceInfo, legacySource: any)
         { registerHomeSectionsInInitialise: false },
         legacySource,
         {
-            async initialise(): Promise<void> {
-                if (typeof legacySource.getCloudflareBypassRequestAsync === 'function') {
-                    const cfInterceptor = new (class extends PaperbackInterceptor {
-                        constructor() {
-                            super('cloudflareInterceptorCaseInsensitive');
-                        }
-                        override async interceptRequest(request: any) {
-                            return request;
-                        }
-                        override async interceptResponse(_request: any, response: any, data: any) {
-                            const headers = response?.headers ?? {};
-                            const server = String(headers['Server'] ?? headers['server'] ?? '').toLowerCase();
-                            const cfMitigated = String(headers['Cf-Mitigated'] ?? headers['cf-mitigated'] ?? '').toLowerCase();
-                            const isCloudflare = server.includes('cloudflare') || cfMitigated.includes('challenge');
-                            if (isCloudflare && (response?.status === 403 || response?.status === 503)) {
-                                const cfReq = await legacySource.getCloudflareBypassRequestAsync();
-                                throw new CloudflareError(convert08RequestTo09Request(cfReq));
-                            }
-                            return data;
-                        }
-                    })();
-                    cfInterceptor.registerInterceptor();
-                }
-            },
-
             async getSearchResults(query: SearchQuery, metadata: any) {
                 const legacyQuery: any = {
                     title: query?.title ?? '',

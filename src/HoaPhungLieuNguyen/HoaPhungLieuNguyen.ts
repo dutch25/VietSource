@@ -17,7 +17,7 @@ import { Parser } from './HoaPhungLieuNguyenParser';
 import { domainSettings, getDomain, resetSettings, DEFAULT_BASE_URL } from './HoaPhungLieuNguyenSetting';
 
 export const HoaPhungLieuNguyenInfo: SourceInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'HoaPhungLieuNguyen',
     icon: 'icon.png',
     author: 'Dutch25',

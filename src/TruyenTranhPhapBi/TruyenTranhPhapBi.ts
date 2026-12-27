@@ -147,7 +147,7 @@ const DONALD_CHAPTERS = [
 
 
 export const TruyenTranhPhapBiInfo: SourceInfo = {
-    version: '1.1.3',
+    version: '1.1.4',
     name: 'TruyenTranhPhapBi',
     icon: 'icon.png',
     author: 'Dutch25',
