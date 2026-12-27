@@ -29,7 +29,7 @@ import {
 } from './MiMiSetting';
 
 export const MiMiInfo: SourceInfo = {
-    version: '1.1.4',
+    version: '1.1.5',
     name: 'MiMi',
     icon: 'icon.png',
     author: 'AlanNois',

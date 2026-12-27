@@ -33,7 +33,7 @@ import {
 const PRIVATE_SECTION_QUERY = 'tim-kiem?sort=-updated_at&filter%5Bstatus%5D=2,1&filter%5Baccept_genres%5D=6&filter%5Breject_genres%5D=157,168';
 
 export const KuroNekoInfo: SourceInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'KuroNeko',
     icon: 'icon.png',
     author: 'Dutch25',

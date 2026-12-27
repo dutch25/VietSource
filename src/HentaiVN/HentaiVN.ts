@@ -30,7 +30,7 @@ import {
 const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev';
 
 export const HentaiVNInfo: SourceInfo = {
-    version: '1.0.5',
+    version: '1.0.6',
     name: 'HentaiVN',
     icon: 'icon.png',
     author: 'Dutch25',

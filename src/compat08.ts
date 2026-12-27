@@ -1,6 +1,9 @@
 import {
+    CloudflareError,
     ContentRating,
     ExtensionInfo,
+    PaperbackInterceptor,
+    SearchQuery,
     SourceBadge,
     SourceIntents,
     SourceManga,
@@ -9,6 +12,7 @@ import {
     BadgeColor,
     CompatWrapper,
     ContentRating as LegacyContentRating,
+    convert08RequestTo09Request,
     SourceInfo as LegacySourceInfo,
     SourceIntents as LegacySourceIntents,
 } from '@paperback/types/lib/compat/0.8';
@@ -81,6 +85,69 @@ export function wrap08Extension(legacyInfo: LegacySourceInfo, legacySource: any)
         { registerHomeSectionsInInitialise: false },
         legacySource,
         {
+            async initialise(): Promise<void> {
+                if (typeof legacySource.getCloudflareBypassRequestAsync === 'function') {
+                    const cfInterceptor = new (class extends PaperbackInterceptor {
+                        constructor() {
+                            super('cloudflareInterceptorCaseInsensitive');
+                        }
+                        override async interceptRequest(request: any) {
+                            return request;
+                        }
+                        override async interceptResponse(_request: any, response: any, data: any) {
+                            const headers = response?.headers ?? {};
+                            const server = String(headers['Server'] ?? headers['server'] ?? '').toLowerCase();
+                            const cfMitigated = String(headers['Cf-Mitigated'] ?? headers['cf-mitigated'] ?? '').toLowerCase();
+                            const isCloudflare = server.includes('cloudflare') || cfMitigated.includes('challenge');
+                            if (isCloudflare && (response?.status === 403 || response?.status === 503)) {
+                                const cfReq = await legacySource.getCloudflareBypassRequestAsync();
+                                throw new CloudflareError(convert08RequestTo09Request(cfReq));
+                            }
+                            return data;
+                        }
+                    })();
+                    cfInterceptor.registerInterceptor();
+                }
+            },
+
+            async getSearchResults(query: SearchQuery, metadata: any) {
+                const legacyQuery: any = {
+                    title: query?.title ?? '',
+                    includedTags: [],
+                    excludedTags: [],
+                    parameters: {},
+                };
+
+                const filters = Array.isArray(query?.filters) ? query.filters : [];
+                for (const filter of filters) {
+                    if (!filter || filter.value === undefined || filter.value === null) continue;
+                    if (typeof filter.value === 'string') {
+                        legacyQuery.parameters[filter.id] = filter.value;
+                    } else if (typeof filter.value === 'object') {
+                        for (const tag of Object.keys(filter.value)) {
+                            const state = (filter.value as Record<string, any>)[tag];
+                            if (state === 'included') {
+                                legacyQuery.includedTags.push({ id: tag, label: tag });
+                            } else if (state === 'excluded') {
+                                legacyQuery.excludedTags.push({ id: tag, label: tag });
+                            }
+                        }
+                    }
+                }
+
+                const legacyResults = await legacySource.getSearchResults(legacyQuery, metadata);
+                return {
+                    items: (legacyResults?.results ?? []).map((x: any) => ({
+                        imageUrl: x.image,
+                        title: x.title,
+                        mangaId: x.mangaId,
+                        subtitle: x.subtitle,
+                        contentRating: defaultContentRating,
+                    })),
+                    metadata: legacyResults?.metadata,
+                };
+            },
+
             async getMangaDetails(mangaId: string): Promise<SourceManga> {
                 const legacyManga = await legacySource.getMangaDetails(mangaId);
                 const info = legacyManga.mangaInfo;

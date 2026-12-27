@@ -21,7 +21,7 @@ const BASE_URL = 'https://truyentuoitho.com'
 const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev'
 
 export const TruyenTuoiThoInfo: SourceInfo = {
-    version: '1.1.11',
+    version: '1.1.12',
     name: 'TruyenTuoiTho',
     icon: 'icon.png',
     author: 'Dutch25',

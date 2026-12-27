@@ -49,7 +49,7 @@ export const isLastPage = ($: CheerioAPI): boolean => {
 };
 
 export const TopTruyenInfo: SourceInfo = {
-    version: '1.1.15',
+    version: '1.1.16',
     name: 'TopTruyen',
     icon: 'icon.png',
     author: 'AlanNois',

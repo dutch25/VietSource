@@ -27,7 +27,7 @@ import {
 } from './ILikeComixSetting';
 
 export const ILikeComixInfo: SourceInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'ILikeComix',
     icon: 'icon.png',
     author: 'Dutch25',

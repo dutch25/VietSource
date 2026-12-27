@@ -31,7 +31,7 @@ import {
 } from './TruyenGGSetting';
 
 export const TruyenGGInfo: SourceInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'TruyenGG',
     icon: 'icon.png',
     author: 'Dutch25',

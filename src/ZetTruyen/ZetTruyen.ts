@@ -36,7 +36,7 @@ export const isLastPage = ($: CheerioAPI, currentPage: number): boolean => {
 };
 
 export const ZetTruyenInfo: SourceInfo = {
-    version: '1.0.2',
+    version: '1.0.3',
     name: 'ZetTruyen',
     icon: 'icon.png',
     author: 'Dutch25',
