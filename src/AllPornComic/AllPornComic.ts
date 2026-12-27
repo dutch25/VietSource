@@ -28,7 +28,7 @@ import {
 } from './AllPornComicSetting';
 
 export const AllPornComicInfo: SourceInfo = {
-    version: '1.0.3',
+    version: '1.0.4',
     name: 'AllPornComic',
     icon: 'icon.png',
     author: 'Dutch25',

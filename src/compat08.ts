@@ -1,4 +1,5 @@
 import {
+    CloudflareError,
     ContentRating,
     ExtensionInfo,
     SearchQuery,
@@ -10,6 +11,7 @@ import {
     BadgeColor,
     CompatWrapper,
     ContentRating as LegacyContentRating,
+    convert08RequestTo09Request,
     SourceInfo as LegacySourceInfo,
     SourceIntents as LegacySourceIntents,
 } from '@paperback/types/lib/compat/0.8';
@@ -78,7 +80,7 @@ export function to09SourceInfo(legacyInfo: LegacySourceInfo): ExtensionInfo {
 export function wrap08Extension(legacyInfo: LegacySourceInfo, legacySource: any) {
     const defaultContentRating = mapContentRating(legacyInfo.contentRating);
 
-    return CompatWrapper(
+    const wrapped = CompatWrapper(
         { registerHomeSectionsInInitialise: false },
         legacySource,
         {
@@ -151,4 +153,31 @@ export function wrap08Extension(legacyInfo: LegacySourceInfo, legacySource: any)
             },
         } as any
     );
+
+    return new Proxy(wrapped, {
+        has(target, prop) {
+            return prop in target;
+        },
+        get(target, prop, receiver) {
+            const value = Reflect.get(target, prop, receiver);
+            if (typeof value !== 'function') {
+                return value;
+            }
+            return async (...args: any[]) => {
+                try {
+                    return await value.apply(target, args);
+                } catch (err: any) {
+                    const msg = String(err?.message ?? err ?? '');
+                    if (
+                        msg.includes('CLOUDFLARE BYPASS ERROR') &&
+                        typeof legacySource.getCloudflareBypassRequestAsync === 'function'
+                    ) {
+                        const cfReq = await legacySource.getCloudflareBypassRequestAsync();
+                        throw new CloudflareError(convert08RequestTo09Request(cfReq));
+                    }
+                    throw err;
+                }
+            };
+        },
+    });
 }
