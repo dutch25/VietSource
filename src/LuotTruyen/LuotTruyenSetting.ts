@@ -2,7 +2,7 @@ import {
     DUIButton,
     DUINavigationButton,
     SourceStateManager,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 const DEFAULT_BASE_URL = 'https://luottruyen16.com';
 const DEFAULT_COOKIE = '';

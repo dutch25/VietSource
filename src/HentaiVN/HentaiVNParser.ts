@@ -4,7 +4,7 @@ import {
     PartialSourceManga,
     SourceManga,
     TagSection,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 export class HentaiVNParser {
     parseCards($: any, baseUrl: string, selector = 'div.items .item, .items-slide .item, .list-items .item, .Item', proxyUrl?: string): PartialSourceManga[] {

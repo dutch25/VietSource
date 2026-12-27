@@ -4,7 +4,7 @@ import {
     PartialSourceManga,
     SourceManga,
     Tag,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 export class Parser {
     parseMangaList($: any, baseUrl: string): PartialSourceManga[] {

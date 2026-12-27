@@ -15,7 +15,7 @@ import {
     SourceIntents,
     SourceManga,
     TagSection,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 import type { CheerioAPI } from 'cheerio';
 import { HentaiFoxParser } from './HentaiFoxParser';
 import {

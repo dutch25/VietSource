@@ -11,7 +11,7 @@ import {
     SourceIntents,
     SourceManga,
     TagSection,
-} from '@paperback/types'
+} from '@paperback/types/lib/compat/0.8'
 
 import { Parser } from './TruyenTranhPhapBiParser'
 

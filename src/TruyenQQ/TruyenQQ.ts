@@ -1,4 +1,4 @@
-﻿import { CheerioAPI } from 'cheerio';
+import { CheerioAPI } from 'cheerio';
 import {
     TagSection,
     SourceManga,
@@ -18,7 +18,7 @@ import {
     ContentRating,
     SourceIntents,
     BadgeColor,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 import { Parser } from './TruyenQQParser';
 

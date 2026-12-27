@@ -4,7 +4,7 @@ import {
     PartialSourceManga,
     SourceManga,
     TagSection,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 export class MultpornParser {
     parseCards($: any, baseUrl: string): PartialSourceManga[] {

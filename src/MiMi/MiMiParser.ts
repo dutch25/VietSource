@@ -4,7 +4,7 @@ import {
     Tag,
     TagSection,
     PartialSourceManga
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 // ── API shape interfaces ──────────────────────────────────────────────────────
 

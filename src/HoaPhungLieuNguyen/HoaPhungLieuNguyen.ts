@@ -11,7 +11,7 @@ import {
     HomeSectionType,
     SourceIntents,
     DUISection,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 import { Parser } from './HoaPhungLieuNguyenParser';
 import { domainSettings, getDomain, resetSettings, DEFAULT_BASE_URL } from './HoaPhungLieuNguyenSetting';

@@ -18,7 +18,7 @@ import {
     SourceIntents,
     BadgeColor,
     DUISection,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 import { Parser } from './MiMiParser';
 import {

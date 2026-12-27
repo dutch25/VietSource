@@ -5,14 +5,14 @@
     "baseURL": "https://dutch25.github.io/VietSource/",
     "description": "Paperback extension of Dutch25",
     "scripts": {
-        "bundle": "npx paperback bundle",
-        "serve": "npx paperback serve",
-        "dev": "npx nodemon --watch \"**/*.ts\" --ext \"js ts\" --exec \"npm run serve\"",
+        "bundle": "node scripts/bundle.mjs",
+        "serve": "paperback-cli serve",
+        "dev": "nodemon --watch \"**/*.ts\" --ext \"js ts\" --exec \"npm run serve\"",
         "test:source": "ts-node --transpile-only scripts/test-source.ts"
     },
     "dependencies": {
-        "@paperback/toolchain": "0.8.0-alpha.47",
-        "@paperback/types": "0.8.0-alpha.47",
+        "@paperback/toolchain": "^1.0.0-alpha.64",
+        "@paperback/types": "^1.0.0-alpha.64",
         "crypto-js": "^4.2.0",
         "node-fetch": "^3.3.2",
         "puppeteer": "^25.4.0"

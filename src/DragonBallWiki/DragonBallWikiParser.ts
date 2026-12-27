@@ -1,4 +1,4 @@
-import { Chapter, SourceManga, PartialSourceManga } from '@paperback/types'
+import { Chapter, SourceManga, PartialSourceManga } from '@paperback/types/lib/compat/0.8'
 
 export class Parser {
     parseMangaList($: any): PartialSourceManga[] {

@@ -14,7 +14,7 @@ import {
     SourceManga,
     TagSection,
     PartialSourceManga,
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 import { Parser } from './VinaHentaiParser';
 import {

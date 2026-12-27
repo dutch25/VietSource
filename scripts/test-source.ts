@@ -8,6 +8,17 @@ function setupPaperbackGlobalApp(): void {
     const storeMap = new Map<string, any>();
     const cookieJar = new Map<string, Map<string, string>>();
 
+    (global as any).Application = {
+        registerInterceptor: () => {},
+        unregisterInterceptor: () => {},
+        getDefaultUserAgent: async () =>
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+        setState: (value: any, key: string) => storeMap.set(key, value),
+        getState: (key: string) => storeMap.get(key),
+        setSecureState: (value: any, key: string) => storeMap.set(`keychain:${key}`, value),
+        getSecureState: (key: string) => storeMap.get(`keychain:${key}`),
+    };
+
     (global as any).App = {
         createSourceStateManager: () => ({
             store: async (key: string, value: any) => {
@@ -157,6 +168,7 @@ async function run(): Promise<void> {
     const sourcePath = path.resolve(process.cwd(), 'src', sourceName, `${sourceName}.ts`);
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const mod = require(sourcePath);
+    setupPaperbackGlobalApp();
     const SourceClass = mod[sourceName];
     const SourceInfo = mod[`${sourceName}Info`];
 

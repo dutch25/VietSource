@@ -1,11 +1,11 @@
-﻿import { CheerioAPI } from 'cheerio';
+import { CheerioAPI } from 'cheerio';
 import {
     Chapter,
     SourceManga,
     Tag,
     TagSection,
     PartialSourceManga
-} from '@paperback/types';
+} from '@paperback/types/lib/compat/0.8';
 
 export class Parser {
 
