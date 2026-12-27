@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-27T17:53:21.732Z",
+  "buildTime": "2026-12-27T18:02:26.482Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -84,6 +84,34 @@
         64
       ],
       "id": "BatCave"
+    },
+    {
+      "version": "1.0.1",
+      "name": "Doctruyen3Q",
+      "icon": "icon.png",
+      "description": "Extension that pulls manga from Doctruyen3Q",
+      "contentRating": "MATURE",
+      "developers": [
+        {
+          "name": "AlanNois",
+          "website": "https://github.com/AlanNois"
+        }
+      ],
+      "badges": [
+        {
+          "label": "Recommended",
+          "backgroundColor": "#1E40AF",
+          "textColor": "#ffffff"
+        }
+      ],
+      "capabilities": [
+        1,
+        4,
+        16,
+        32,
+        64
+      ],
+      "id": "Doctruyen3Q"
     },
     {
       "version": "1.0.5",
