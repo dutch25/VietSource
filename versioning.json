@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-27T17:50:17.103Z",
+  "buildTime": "2026-12-27T17:54:22.304Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -10,7 +10,7 @@
   },
   "sources": [
     {
-      "version": "1.0.3",
+      "version": "1.0.4",
       "name": "AllPornComic",
       "icon": "icon.png",
       "description": "Extension for AllPornComic (allporncomic.com) - Adult Comics, 3D, Hentai & Manhwa",
@@ -64,7 +64,7 @@
       "id": "BaoTangTruyen"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "name": "BatCave",
       "icon": "icon.png",
       "description": "Extension for BatCave.biz - Read Western Comics (Marvel, DC, Indie) Online",
@@ -136,7 +136,7 @@
       "id": "EightMuses"
     },
     {
-      "version": "1.2.20",
+      "version": "1.2.21",
       "name": "GocTruyenTranh",
       "icon": "icon.png",
       "description": "Extension that pulls manga from GocTruyenTranh",
@@ -228,7 +228,7 @@
       "id": "HentaiFoxTop"
     },
     {
-      "version": "1.0.7",
+      "version": "1.0.8",
       "name": "HentaiVN",
       "icon": "icon.png",
       "description": "Extension for HentaiVN (hentaivnx.com) - Manga, Doujinshi & Manhwa 18+",
@@ -314,7 +314,7 @@
       "id": "ILikeComix"
     },
     {
-      "version": "1.0.3",
+      "version": "1.0.4",
       "name": "KuroNeko",
       "icon": "icon.png",
       "description": "Extension that pulls manga from Kuro Neko (mimihentai.net)",
@@ -347,7 +347,7 @@
       "id": "KuroNeko"
     },
     {
-      "version": "1.1.13",
+      "version": "1.1.14",
       "name": "LuotTruyen",
       "icon": "icon.png",
       "description": "Extension that pulls manga from LuotTruyen",
@@ -375,7 +375,7 @@
       "id": "LuotTruyen"
     },
     {
-      "version": "1.1.6",
+      "version": "1.1.7",
       "name": "MiMi",
       "icon": "icon.png",
       "description": "Extension that pulls manga from MiMi",
@@ -472,7 +472,7 @@
       "id": "TopTruyen"
     },
     {
-      "version": "1.0.7",
+      "version": "1.0.8",
       "name": "Tranh18",
       "icon": "icon.png",
       "description": "Extension for Tranh18.cc (Truyện tranh Manhwa 18+ tiếng Việt)",
@@ -505,7 +505,7 @@
       "id": "Tranh18"
     },
     {
-      "version": "1.0.2",
+      "version": "1.0.3",
       "name": "TruyenGG",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TruyenGG (truyenggvn.com)",
@@ -533,7 +533,7 @@
       "id": "TruyenGG"
     },
     {
-      "version": "1.1.8",
+      "version": "1.1.9",
       "name": "TruyenQQ",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TruyenQQ.",
