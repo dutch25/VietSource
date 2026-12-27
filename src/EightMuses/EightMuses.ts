@@ -27,7 +27,7 @@ import {
 } from './EightMusesSetting';
 
 export const EightMusesInfo: SourceInfo = {
-    version: '1.0.3',
+    version: '1.0.4',
     name: 'EightMuses',
     icon: 'icon.png',
     author: 'Dutch25',

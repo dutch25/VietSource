@@ -16,6 +16,11 @@ import {
     SourceIntents as LegacySourceIntents,
 } from '@paperback/types/lib/compat/0.8';
 
+function sanitizeUrl(raw: string | undefined): string {
+    if (!raw) return '';
+    return String(raw).trim().replace(/[^\x21-\x7E]/g, (ch) => encodeURIComponent(ch));
+}
+
 function mapContentRating(rating?: LegacyContentRating): ContentRating {
     switch (rating) {
         case LegacyContentRating.ADULT:
@@ -112,7 +117,7 @@ export function wrap08Extension(legacyInfo: LegacySourceInfo, legacySource: any)
                 const legacyResults = await legacySource.getSearchResults(legacyQuery, metadata);
                 return {
                     items: (legacyResults?.results ?? []).map((x: any) => ({
-                        imageUrl: x.image,
+                        imageUrl: sanitizeUrl(x.image),
                         title: x.title,
                         mangaId: x.mangaId,
                         subtitle: x.subtitle,
@@ -135,7 +140,7 @@ export function wrap08Extension(legacyInfo: LegacySourceInfo, legacySource: any)
                         primaryTitle,
                         secondaryTitles: titles,
                         synopsis: info.desc ?? '',
-                        thumbnailUrl: info.image ?? '',
+                        thumbnailUrl: sanitizeUrl(info.image),
                         status: info.status,
                         author: info.author,
                         artist: info.artist,
@@ -165,7 +170,30 @@ export function wrap08Extension(legacyInfo: LegacySourceInfo, legacySource: any)
             }
             return async (...args: any[]) => {
                 try {
-                    return await value.apply(target, args);
+                    const res = await value.apply(target, args);
+                    if (prop === 'getDiscoverSections' && Array.isArray(res)) {
+                        const byId = new Map<string, any>();
+                        for (const sec of res) {
+                            if (sec?.id) byId.set(sec.id, sec);
+                        }
+                        return Array.from(byId.values());
+                    }
+                    if (prop === 'getDiscoverSectionItems' && res && Array.isArray(res.items)) {
+                        return {
+                            ...res,
+                            items: res.items.map((item: any) => ({
+                                ...item,
+                                imageUrl: sanitizeUrl(item.imageUrl),
+                            })),
+                        };
+                    }
+                    if (prop === 'getChapterDetails' && res && Array.isArray(res.pages)) {
+                        return {
+                            ...res,
+                            pages: res.pages.map((p: string) => sanitizeUrl(p)),
+                        };
+                    }
+                    return res;
                 } catch (err: any) {
                     const msg = String(err?.message ?? err ?? '');
                     if (

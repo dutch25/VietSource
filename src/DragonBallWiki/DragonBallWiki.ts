@@ -17,7 +17,7 @@ import { Parser } from './DragonBallWikiParser'
 const BASE_URL = 'https://dragonballwiki.net/doctruyen'
 
 export const DragonBallWikiInfo: SourceInfo = {
-    version: '1.0.5',
+    version: '1.0.6',
     name: 'DragonBallWiki',
     icon: 'icon.png',
     author: 'Dutch25',

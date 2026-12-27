@@ -36,7 +36,7 @@ export const isLastPage = ($: CheerioAPI, currentPage: number): boolean => {
 };
 
 export const ZetTruyenInfo: SourceInfo = {
-    version: '1.0.4',
+    version: '1.0.5',
     name: 'ZetTruyen',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -294,7 +294,7 @@ export class ZetTruyen implements SearchResultsProviding, MangaProviding, Chapte
                 url = `${domain}/the-loai/ngon-tinh?page=${page}`;
                 break;
             default:
-                throw new Error('Requested to getViewMoreItems for a section ID which doesn\'t exist');
+                return App.createPagedResults({ results: [] });
         }
 
         const $ = await this.DOMHTML(url);

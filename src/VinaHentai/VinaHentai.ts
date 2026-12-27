@@ -32,7 +32,7 @@ function safeEncodeUrl(url: string): string {
 }
 
 export const VinaHentaiInfo: SourceInfo = {
-    version: '1.1.30',
+    version: '1.1.31',
     name: 'VinaHentai',
     icon: 'icon.png',
     author: 'Dutch25',

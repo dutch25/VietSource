@@ -39,7 +39,7 @@ import {
 } from './Doctruyen3QSetting';
 
 export const Doctruyen3QInfo: SourceInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'Doctruyen3Q',
     icon: 'icon.png',
     author: 'AlanNois',
