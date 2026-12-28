@@ -34,6 +34,15 @@ if (!hasVersion(sdk) || !hasVersion(toolchain) || !fs.existsSync(cli)) {
 
 fs.mkdirSync(path.join(stage, 'src'), { recursive: true });
 const novels = novelCatalog.map(source => source.id);
+// The staging directory and published output can retain files from older builds.
+for (const id of ['ProjectGutenberg', 'WikiTruyenViet', 'TruyenNet', 'MeTruyenChu']) {
+    fs.rmSync(path.join(stage, 'src', id), { recursive: true, force: true });
+    fs.rmSync(path.join(stage, 'bundles', id), { recursive: true, force: true });
+    fs.rmSync(path.join(output, id), { recursive: true, force: true });
+}
+for (const base of [path.join(stage, 'src'), path.join(stage, 'bundles'), output]) {
+    fs.rmSync(path.join(base, 'TruyenFull', 'static', 'covers'), { recursive: true, force: true });
+}
 for (const id of novels) {
     fs.cpSync(path.join(root, 'src', id), path.join(stage, 'src', id), { recursive: true });
 }
@@ -63,7 +72,7 @@ const novelMetadata = novelCatalog.map(entry => {
     return {
         ...entry, name: source.name, version: source.version, language: source.language,
         contentRating: source.contentRating, badges: source.badges,
-        chapterFormat: entry.id === 'ProjectGutenberg' ? 'HTML / EPUB' : 'HTML',
+        chapterFormat: 'HTML',
         sections: ['Discover', 'Search', 'Details', 'Chapters', 'Reader'],
     };
 });

@@ -3,18 +3,27 @@ import {
     type DiscoverSectionItem, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
 } from '@paperback/types';
 import { parse } from 'parse5';
-import { type ImageNode } from '../novelImages';
-import { COVER_PATHS } from './coverIndex';
+import { type ImageNode, novelCardImage, novelImageUrl } from '../novelImages';
+import { REAL_COVERS } from './realCovers';
+import { COVER_FORMATS } from './coverFormats';
 
 const BASE = 'https://truyenfull.live';
-function preview(path: string): string {
-    const name = COVER_PATHS.has(path) ? path.slice(1, -1) : 'default';
-    return 'https://dutch25.github.io/VietSource/0.9/stable/TruyenFull/static/covers/' + name + '.png';
+function preview(path: string, original = ''): string {
+    const cover = REAL_COVERS[path];
+    if (cover) return 'https://dutch25.github.io/VietSource/0.9/stable/TruyenFull/static/real-covers/' +
+        cover + '.' + (COVER_FORMATS[cover] || 'jpg');
+    return novelImageUrl(original, BASE, 'TruyenFull');
 }
 const SECTIONS = [
+    { id: 'adaptations', title: 'Nguyên tác manhua', path: '' },
     { id: 'hot', title: 'Truyện hot', path: '/danh-sach/truyen-hot/' },
     { id: 'new', title: 'Mới cập nhật', path: '/danh-sach/truyen-moi/' },
     { id: 'complete', title: 'Truyện hoàn thành', path: '/danh-sach/truyen-full/' },
+];
+const ADAPTATIONS = [
+    ['/truyen-dau-pha-thuong-khung/', 'Đấu Phá Thương Khung'],
+    ['/the-gioi-hoan-my/', 'Thế Giới Hoàn Mỹ'],
+    ['/linh-vu-thien-ha/', 'Linh Vũ Thiên Hạ'],
 ];
 interface Node extends ImageNode {
     value?: string;
@@ -59,11 +68,21 @@ function escapeXml(value: string): string {
         .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 async function page(path: string): Promise<Node> {
-    const [response, data] = await Application.scheduleRequest({
-        url: BASE + path, method: 'GET', headers: { Referer: BASE + '/' },
-    });
-    if (response.status < 200 || response.status >= 300) throw new Error('TruyenFull: HTTP ' + response.status);
-    return parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
+    for (let attempt = 0; ; attempt++) {
+        let result: [{ status: number }, ArrayBuffer];
+        try {
+            result = await Application.scheduleRequest({
+                url: BASE + path, method: 'GET', headers: { Referer: BASE + '/' },
+            });
+        } catch (error) {
+            if (attempt >= 1) throw error;
+            await Application.sleep(1);
+            continue;
+        }
+        const [response, data] = result;
+        if (response.status < 200 || response.status >= 300) throw new Error('TruyenFull: HTTP ' + response.status);
+        return parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
+    }
 }
 function cards(root: Node): SearchResultItem[] {
     const result = new Map<string, SearchResultItem>();
@@ -75,7 +94,7 @@ function cards(root: Node): SearchResultItem[] {
         const title = text(heading).trim();
         if (!storyPath(path) || !title || result.has(path)) continue;
         result.set(path, {
-            mangaId: path, title, imageUrl: preview(path),
+            mangaId: path, title, imageUrl: preview(path, novelCardImage(anchor)),
         });
     }
     return Array.from(result.values());
@@ -86,12 +105,24 @@ class TruyenFullExtension {
     async getDiscoverSections(): Promise<DiscoverSection[]> {
         return SECTIONS.map(({ id, title }) => ({ id, title, type: DiscoverSectionType.simpleCarousel }));
     }
-    async getDiscoverSectionItems(section: DiscoverSection): Promise<PagedResults<DiscoverSectionItem>> {
+    async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         const entry = SECTIONS.find(s => s.id === section.id);
         if (!entry) return { items: [] };
-        return { items: cards(await page(entry.path)).map(item => ({
-            type: 'simpleCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
+        if (entry.id === 'adaptations') return { items: ADAPTATIONS.map(([path, title]) => ({
+            type: 'simpleCarouselItem' as const, mangaId: path, title, imageUrl: preview(path),
         })) };
+        const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
+        const root = await page(entry.path + (number > 1 ? 'trang-' + number + '/' : ''));
+        const items = cards(root).map(item => ({
+            type: 'simpleCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
+        } as DiscoverSectionItem));
+        const next = find(root, n => n.tagName === 'a' &&
+            attr(n, 'href').includes(entry.path + 'trang-' + (number + 1) + '/')).length > 0;
+        return next && items.length ? { items, metadata: number + 1 } : { items };
+    }
+    async getViewMoreItems(id: string, metadata: unknown): Promise<PagedResults<DiscoverSectionItem>> {
+        const section = (await this.getDiscoverSections()).find(s => s.id === id);
+        return section ? this.getDiscoverSectionItems(section, metadata) : { items: [] };
     }
     async getSearchResults(query: SearchQuery, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
         const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
@@ -110,23 +141,36 @@ class TruyenFullExtension {
         if (!title) throw new Error('Không tìm thấy truyện');
         return { mangaId: path, mangaInfo: {
             primaryTitle: title, secondaryTitles: [], synopsis: meta(root, 'og:description') || meta(root, 'description'),
-            thumbnailUrl: preview(path),
+            thumbnailUrl: preview(path, meta(root, 'og:image')),
             contentRating: ContentRating.MATURE, contentType: 'novel', shareUrl: BASE + path,
         } };
     }
     async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
         const path = local(sourceManga.mangaId);
         if (!storyPath(path)) throw new Error('Invalid TruyenFull story URL');
-        const root = await page(path);
-        const list = find(root, n => attr(n, 'class').split(/\s+/).includes('list-chapter'))[0];
         const chapters = new Map<string, Chapter>();
-        if (list) for (const a of find(list, n => n.tagName === 'a')) {
-            const id = local(attr(a, 'href'));
-            if (!id.startsWith(path + 'chuong-') || chapters.has(id)) continue;
-            const title = text(a).trim();
-            const number = id.match(/\/chuong-(\d+)/)?.[1];
-            if (!number) continue;
-            chapters.set(id, { chapterId: id, sourceManga, title, chapNum: Number(number), langCode: 'vi' });
+        for (let pageNumber = 1; ; pageNumber++) {
+            const root = await page(path + (pageNumber > 1 ? 'trang-' + pageNumber + '/' : ''));
+            const list = find(root, n => attr(n, 'class').split(/\s+/).includes('list-chapter'))[0];
+            if (!list) throw new Error('Không tìm thấy danh sách chương');
+            const before = chapters.size;
+            for (const a of find(list, n => n.tagName === 'a')) {
+                const id = local(attr(a, 'href'));
+                if (!id.startsWith(path + 'chuong-') || chapters.has(id)) continue;
+                const title = text(a).trim();
+                const number = id.match(/\/chuong-(\d+)/)?.[1];
+                if (!number) continue;
+                chapters.set(id, { chapterId: id, sourceManga, title, chapNum: Number(number), langCode: 'vi' });
+            }
+            if (chapters.size === before) throw new Error('Không tải đủ mục lục, trang ' + pageNumber);
+            const nextPath = path + 'trang-' + (pageNumber + 1) + '/';
+            const next = find(root, n => {
+                if (n.tagName !== 'a') return false;
+                const href = attr(n, 'href').replace(/^https?:\/\/truyenfull\.live/i, '').split(/[?#]/)[0];
+                return href.replace(/\/?$/, '/') === nextPath;
+            }).length > 0;
+            if (!next) break;
+            await Application.sleep(0.3);
         }
         if (!chapters.size) throw new Error('Không tìm thấy danh sách chương');
         return Array.from(chapters.values()).sort((a, b) => b.chapNum - a.chapNum);

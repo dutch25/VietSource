@@ -22,7 +22,8 @@ for (const [id, base, home, story, chapter, search, path] of cases) {
             const parsed = new URL(url);
             const route = parsed.pathname;
             let file;
-            if (route === path) file = story;
+            if (id === 'TruyenYY' && (route.startsWith('/danh-sach/') || route.startsWith('/bang-xep-hang'))) file = home;
+            else if (route === path) file = story;
             else if (id === 'TruyenFull' && route.startsWith('/danh-sach/')) {
                 file = '.bundle/truyenfull-live/' + route.split('/')[2] + '.html';
             }
@@ -30,7 +31,12 @@ for (const [id, base, home, story, chapter, search, path] of cases) {
             else if (route.includes('tim-kiem')) file = search || home;
             else if (route.includes('/chuong/') || route.includes('/chuong-') || route.includes('/doc-truyen/')) file = chapter;
             else throw new Error('Unexpected fixture URL: ' + url);
-            return [{ status: 200 }, fs.readFileSync(file, 'utf8')];
+            let html = fs.readFileSync(file, 'utf8');
+            // This snapshot contains only the first chapter-list page.
+            if (id === 'TruyenFull' && route === path) {
+                html = html.replace(/href="[^"]*\/trang-\d+\/\#list-chapter"/g, 'href="#list-chapter"');
+            }
+            return [{ status: 200 }, html];
         },
         arrayBufferToUTF8String: x => x,
         sleep: async () => {},

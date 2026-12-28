@@ -66,7 +66,7 @@ export class NovelSource {
         if (value.startsWith('//')) return 'https:' + value;
         return this.site.base + (value.startsWith('/') ? value : '/' + value);
     }
-    private async page(path: string): Promise<Node> {
+    protected async page(path: string): Promise<Node> {
         const [response, data] = await Application.scheduleRequest({
             url: this.absolute(path), method: 'GET', headers: { Referer: this.site.base + '/' },
         });
@@ -76,7 +76,7 @@ export class NovelSource {
     private isStory(path: string): boolean {
         return this.site.kind === 'xalo' ? /^\/[^/]+-0\.html$/.test(path) : /^\/truyen\/[^/]+\/?$/.test(path);
     }
-    private cards(root: Node): SearchResultItem[] {
+    protected cards(root: Node): SearchResultItem[] {
         const items = new Map<string, SearchResultItem>();
         for (const a of find(root, n => n.tagName === 'a')) {
             const path = this.local(attr(a, 'href'));
