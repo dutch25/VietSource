@@ -5,7 +5,7 @@
     "parser": "HTML #chapter-c",
     "pagination": "list-chapter",
     "name": "TruyenFull",
-    "version": "1.0.6",
+    "version": "1.0.11",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -95,7 +95,7 @@
     "parser": "HTML .reader-text",
     "pagination": "Số chương",
     "name": "TruyenYY",
-    "version": "1.0.2",
+    "version": "1.0.4",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -111,66 +111,6 @@
       }
     ],
     "chapterFormat": "HTML",
-    "sections": [
-      "Discover",
-      "Search",
-      "Details",
-      "Chapters",
-      "Reader"
-    ]
-  },
-  {
-    "id": "WikiTruyenViet",
-    "website": "https://vi.wikisource.org",
-    "parser": "MediaWiki API · HTML",
-    "pagination": "MediaWiki continuation",
-    "name": "WikiTruyện Việt",
-    "version": "1.0.0",
-    "language": "vi",
-    "contentRating": "MATURE",
-    "badges": [
-      {
-        "label": "Novel",
-        "backgroundColor": "#15803d",
-        "textColor": "#ffffff"
-      },
-      {
-        "label": "Vietnamese",
-        "backgroundColor": "#1E40AF",
-        "textColor": "#ffffff"
-      }
-    ],
-    "chapterFormat": "HTML",
-    "sections": [
-      "Discover",
-      "Search",
-      "Details",
-      "Chapters",
-      "Reader"
-    ]
-  },
-  {
-    "id": "ProjectGutenberg",
-    "website": "https://www.gutenberg.org",
-    "parser": "HTML · chapter headings",
-    "pagination": "start_index",
-    "name": "Project Gutenberg",
-    "version": "1.0.0",
-    "language": "en",
-    "contentRating": "MATURE",
-    "badges": [
-      {
-        "label": "Novel",
-        "backgroundColor": "#15803d",
-        "textColor": "#ffffff"
-      },
-      {
-        "label": "English",
-        "backgroundColor": "#1E40AF",
-        "textColor": "#ffffff"
-      }
-    ],
-    "chapterFormat": "HTML / EPUB",
     "sections": [
       "Discover",
       "Search",
