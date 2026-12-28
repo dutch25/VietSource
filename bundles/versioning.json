@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-28T09:58:07.800Z",
+  "buildTime": "2026-12-28T10:34:28.829Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -617,10 +617,10 @@
       "id": "Tranh18"
     },
     {
-      "version": "1.0.2",
+      "version": "1.0.4",
       "name": "TruyenFull",
       "icon": "icon.png",
-      "description": "Truyện chữ tiếng Việt từ etruyen.io",
+      "description": "Truyện chữ tiếng Việt từ truyenfull.live",
       "contentRating": "MATURE",
       "developers": [
         {
@@ -681,7 +681,7 @@
       "id": "TruyenGG"
     },
     {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "TruyenHH",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenhh.com",
@@ -813,7 +813,7 @@
       "id": "TruyenTuoiTho"
     },
     {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "TruyenYY",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenyy.online",
@@ -919,7 +919,7 @@
       "id": "VinaHentai"
     },
     {
-      "version": "1.0.0",
+      "version": "1.0.2",
       "name": "XaLoSach",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://xalosach.com",

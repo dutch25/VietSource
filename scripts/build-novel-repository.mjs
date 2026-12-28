@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { novelCatalog } from './novel-catalog.mjs';
 
 // Compile HTML novel chapters with the newer SDK, then publish one combined catalogue.
 const root = process.cwd();
@@ -32,11 +33,12 @@ if (!hasVersion(sdk) || !hasVersion(toolchain) || !fs.existsSync(cli)) {
 }
 
 fs.mkdirSync(path.join(stage, 'src'), { recursive: true });
-const novels = ['TruyenFull', 'XaLoSach', 'TruyenHH', 'TruyenYY'];
+const novels = novelCatalog.map(source => source.id);
 for (const id of novels) {
     fs.cpSync(path.join(root, 'src', id), path.join(stage, 'src', id), { recursive: true });
 }
 fs.copyFileSync(path.join(root, 'src', 'novelCommon.ts'), path.join(stage, 'src', 'novelCommon.ts'));
+fs.copyFileSync(path.join(root, 'src', 'novelImages.ts'), path.join(stage, 'src', 'novelImages.ts'));
 fs.writeFileSync(path.join(stage, 'deno.json'), JSON.stringify({
     name: 'Dutch25 Novel (0.9)', description: 'Vietnamese novel sources for Paperback 0.9',
 }));
@@ -55,4 +57,19 @@ for (const source of legacyManifest.sources) {
 manifest.repository = { name: 'Dutch25 Extensions (0.9)', description: 'Vietnamese manga and novel sources' };
 manifest.sources.sort((a, b) => a.id.localeCompare(b.id));
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+const novelMetadata = novelCatalog.map(entry => {
+    const source = manifest.sources.find(item => item.id === entry.id);
+    if (!source) throw new Error('Missing novel source: ' + entry.id);
+    return {
+        ...entry, name: source.name, version: source.version, language: source.language,
+        contentRating: source.contentRating, badges: source.badges,
+        chapterFormat: 'HTML', sections: ['Discover', 'Search', 'Details', 'Chapters', 'Reader'],
+    };
+});
+fs.writeFileSync(path.join(output, 'novels.json'), JSON.stringify(novelMetadata, null, 2));
+fs.copyFileSync(path.join(root, 'scripts', 'novels.html'), path.join(output, 'novels.html'));
+const homePath = path.join(output, 'index.html');
+const home = fs.readFileSync(homePath, 'utf8');
+fs.writeFileSync(homePath, home.replace('</header>',
+    '<a href="./novels.html" class="mt-4 text-blue-300 underline">Xem danh mục Novel</a></header>'));
 console.log('Built combined Paperback 0.9 repository at bundles/0.9/stable');

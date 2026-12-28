@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Danh mục Novel · Dutch25</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#17191f;color:#e9eaf0;font:16px system-ui,sans-serif}
+    main{max-width:900px;margin:auto;padding:24px}a{color:#9cbdff}h1{margin-bottom:6px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:22px}
+    article{background:#252831;border:1px solid #383c48;border-radius:16px;padding:18px}
+    header{display:flex;align-items:center;gap:12px}img{width:54px;height:54px;border-radius:12px}
+    h2{font-size:19px;margin:0}.tag{display:inline-block;background:#245c49;border-radius:20px;padding:4px 10px;font-size:13px;margin:4px 4px 0 0}
+    dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:14px}dt{color:#a8adbd}dd{margin:0;overflow-wrap:anywhere}
+    input{width:100%;padding:12px;border-radius:10px;border:1px solid #494e5e;background:#22252e;color:inherit;font:inherit}
+  </style>
+</head>
+<body><main>
+  <a href="./">← Danh mục Paperback</a>
+  <h1>Source Novel</h1>
+  <p>Thông tin nguồn, phiên bản và cách đọc chương của từng extension.</p>
+  <input id="filter" placeholder="Tìm source hoặc tên miền…" aria-label="Tìm source novel">
+  <p id="status" role="status"></p><div class="grid" id="cards"></div>
+  <script>
+    const cards = document.getElementById('cards');
+    const status = document.getElementById('status');
+    const filter = document.getElementById('filter');
+    function element(tag, value) { const node = document.createElement(tag); node.textContent = value; return node; }
+    fetch('./novels.json').then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); }).then(sources => {
+      function render() {
+        const q = filter.value.toLowerCase();
+        const matches = sources.filter(s => (s.name + ' ' + s.website).toLowerCase().includes(q));
+        cards.replaceChildren();
+        for (const s of matches) {
+          const card = element('article', ''), head = element('header', '');
+          const image = document.createElement('img'); image.src = './' + s.id + '/static/icon.png'; image.alt = '';
+          const name = element('div', ''); name.append(element('h2', s.name), element('span', 'v' + s.version));
+          head.append(image, name); card.append(head);
+          for (const label of s.badges.map(b => b.label)) { const tag = element('span', label); tag.className = 'tag'; card.append(tag); }
+          const dl = element('dl', '');
+          for (const [label, value] of [['Ngôn ngữ', s.language], ['Nội dung', s.contentRating], ['Định dạng', s.chapterFormat], ['Vùng HTML', s.parser], ['Phân trang', s.pagination]]) {
+            dl.append(element('dt', label), element('dd', value));
+          }
+          const link = element('a', 'Mở website'); link.href = s.website; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          card.append(dl, link); cards.append(card);
+        }
+        status.textContent = matches.length + ' / ' + sources.length + ' source';
+      }
+      filter.addEventListener('input', render); render();
+    }).catch(e => { status.textContent = 'Không tải được metadata: ' + e.message; });
+  </script>
+</main></body></html>

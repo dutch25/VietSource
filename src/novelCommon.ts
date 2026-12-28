@@ -3,6 +3,7 @@ import {
     type DiscoverSectionItem, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
 } from '@paperback/types';
 import { parse } from 'parse5';
+import { novelCardImage, novelImageUrl } from './novelImages';
 
 interface Node {
     nodeName: string;
@@ -75,12 +76,11 @@ export class NovelSource {
             const titleNode = find(a, n => hasClass(n, 'line-clamp-2'))[0];
             let title = (attr(a, 'title') || (titleNode && text(titleNode)) || text(a)).trim();
             if (!title || title.length > 160 || /^(đọc |chương |\d{4}-)/i.test(title)) continue;
-            let image = find(a, n => n.tagName === 'img')[0];
-            if (!image && a.parentNode) image = find(a.parentNode, n => n.tagName === 'img')[0];
-            const src = image && (attr(image, 'data-src') || attr(image, 'src'));
+            const src = novelCardImage(a);
             const previous = items.get(path);
-            if (!previous || (!previous.imageUrl && src)) {
-                items.set(path, { mangaId: path, title, imageUrl: src ? this.absolute(src) : '' });
+            const imageUrl = novelImageUrl(src, this.site.base, this.site.id);
+            if (!previous || (previous.imageUrl.includes('/static/icon.png') && src)) {
+                items.set(path, { mangaId: path, title, imageUrl });
             }
         }
         return Array.from(items.values());
@@ -119,7 +119,8 @@ export class NovelSource {
         const cover = meta('og:image');
         return { mangaId: path, mangaInfo: {
             primaryTitle: title, secondaryTitles: [], synopsis: meta('og:description') || meta('description'),
-            thumbnailUrl: cover ? this.absolute(cover) : '', contentRating: ContentRating.MATURE,
+            thumbnailUrl: novelImageUrl(cover, this.site.base, this.site.id), contentRating: ContentRating.MATURE,
+            contentType: 'novel',
             shareUrl: this.absolute(path),
         } };
     }
@@ -175,7 +176,7 @@ export class NovelSource {
         const path = this.local(chapter.chapterId);
         if (!path) throw new Error('Invalid chapter URL');
         const root = await this.page(path);
-        const content = find(root, n => this.site.kind === 'xalo' ? attr(n, 'id') === 'content_chap' :
+        const content = find(root, n => this.site.kind === 'xalo' ? ['content_chap', 'chapcontent', 'lst_content'].includes(attr(n, 'id')) :
             hasClass(n, this.site.kind === 'hh' ? 'chuong-content' : 'reader-text'))[0];
         const body = content ? text(content, true).trim() : '';
         if (!body) throw new Error('Không tìm thấy nội dung chương');
