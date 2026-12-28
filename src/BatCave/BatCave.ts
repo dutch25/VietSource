@@ -1,4 +1,5 @@
 import {
+    BadgeColor,
     Chapter,
     ChapterDetails,
     CloudflareBypassRequestProviding,
@@ -32,7 +33,7 @@ interface ChapterApiResponse {
 }
 
 export const BatCaveInfo: SourceInfo = {
-    version: '1.0.7',
+    version: '1.0.8',
     name: 'BatCave',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -40,7 +41,10 @@ export const BatCaveInfo: SourceInfo = {
     description: 'Extension for BatCave.biz - Read Western Comics (Marvel, DC, Indie) Online',
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: DEFAULT_BASE_URL,
-    sourceTags: [],
+    sourceTags: [
+        { text: "English", type: BadgeColor.BLUE },
+        { text: "Western Comics", type: BadgeColor.GREEN },
+    ],
     intents:
         SourceIntents.MANGA_CHAPTERS |
         SourceIntents.HOMEPAGE_SECTIONS |

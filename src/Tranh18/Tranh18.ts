@@ -30,7 +30,7 @@ import {
 const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev';
 
 export const Tranh18Info: SourceInfo = {
-    version: '1.0.9',
+    version: '1.0.10',
     name: 'Tranh18',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -39,6 +39,7 @@ export const Tranh18Info: SourceInfo = {
     contentRating: ContentRating.ADULT,
     websiteBaseURL: DEFAULT_BASE_URL,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         {
             text: 'Adult',
             type: BadgeColor.RED,

@@ -18,7 +18,7 @@ import { Parser } from './VietManhwaParser';
 import { domainSettings, getDomain, resetSettings, DEFAULT_BASE_URL } from './VietManhwaSetting';
 
 export const VietManhwaInfo: SourceInfo = {
-    version: '1.0.4',
+    version: '1.0.5',
     name: 'VietManhwa',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -27,6 +27,7 @@ export const VietManhwaInfo: SourceInfo = {
     contentRating: ContentRating.ADULT,
     websiteBaseURL: DEFAULT_BASE_URL,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         {
             text: 'Adult',
             type: BadgeColor.RED,

@@ -31,7 +31,7 @@ import {
 } from './TruyenGGSetting';
 
 export const TruyenGGInfo: SourceInfo = {
-    version: '1.0.4',
+    version: '1.0.5',
     name: 'TruyenGG',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -40,6 +40,7 @@ export const TruyenGGInfo: SourceInfo = {
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: DEFAULT_BASE_URL,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         {
             text: 'Recommended',
             type: BadgeColor.BLUE,

@@ -1,4 +1,5 @@
 import {
+    BadgeColor,
     Chapter,
     ChapterDetails,
     HomeSection,
@@ -17,7 +18,7 @@ import { Parser } from './HoaPhungLieuNguyenParser';
 import { domainSettings, getDomain, resetSettings, DEFAULT_BASE_URL } from './HoaPhungLieuNguyenSetting';
 
 export const HoaPhungLieuNguyenInfo: SourceInfo = {
-    version: '1.0.3',
+    version: '1.0.4',
     name: 'HoaPhungLieuNguyen',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -25,7 +26,10 @@ export const HoaPhungLieuNguyenInfo: SourceInfo = {
     description: 'Extension đọc Hỏa Phụng Liêu Nguyên full HD, cập nhật liên tục từ hoaphunglieunguyen.com',
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: 'https://hoaphunglieunguyen.com',
-    sourceTags: [],
+    sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
+        { text: "Manga", type: BadgeColor.GREEN },
+    ],
     intents: SourceIntents.MANGA_CHAPTERS | SourceIntents.HOMEPAGE_SECTIONS | SourceIntents.SETTINGS_UI,
 };
 

@@ -39,7 +39,7 @@ import {
 } from './Doctruyen3QSetting';
 
 export const Doctruyen3QInfo: SourceInfo = {
-    version: '1.0.2',
+    version: '1.0.3',
     name: 'Doctruyen3Q',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -48,6 +48,7 @@ export const Doctruyen3QInfo: SourceInfo = {
     websiteBaseURL: DEFAULT_BASE_URL,
     contentRating: ContentRating.MATURE,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         {
             text: 'Recommended',
             type: BadgeColor.BLUE,

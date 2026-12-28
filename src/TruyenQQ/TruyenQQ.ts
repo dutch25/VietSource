@@ -38,7 +38,7 @@ export const isLastPage = ($: CheerioAPI): boolean => {
 };
 
 export const TruyenQQInfo: SourceInfo = {
-    version: '1.1.10',
+    version: '1.1.11',
     name: 'TruyenQQ',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -47,6 +47,7 @@ export const TruyenQQInfo: SourceInfo = {
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: DOMAIN,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         {
             text: 'Recommended',
             type: BadgeColor.BLUE

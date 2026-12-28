@@ -4,8 +4,11 @@ import assert from 'node:assert/strict';
 
 const manifest = JSON.parse(fs.readFileSync('bundles/0.9/stable/versioning.json', 'utf8'));
 assert.equal(manifest.builtWith.types, '1.0.0-alpha.92');
-assert.equal(manifest.sources[0].id, 'TruyenFull');
-assert(manifest.sources[0].badges.some(badge => badge.label === 'Novel'));
+const info = manifest.sources.find(source => source.id === 'TruyenFull');
+assert(info?.badges.some(badge => badge.label === 'Novel'));
+for (const id of ['XaLoSach', 'TruyenHH', 'TruyenYY', 'TruyenGG']) {
+    assert(manifest.sources.some(source => source.id === id), 'Missing source: ' + id);
+}
 
 const story = '/truyen/test-123/';
 const home = '<a href="' + story + '"><img src="/cover.jpg" alt="Truyện thử"></a>';
@@ -34,4 +37,31 @@ assert.equal(chapters.length, 2);
 const result = await source.getChapterDetails(chapters[0]);
 assert.equal(result.type, 'html');
 assert(result.html.includes('<p>Đoạn một.</p>'));
+
+for (const [id, base, storyPath, chapterPath, listClass, contentClass] of [
+    ['XaLoSach', 'https://xalosach.com', '/test-0.html', '/doc-truyen/test-chuong-1.html', 'chap-item', ''],
+    ['TruyenHH', 'https://truyenhh.com', '/truyen/test/', '/truyen/test/chuong-1/', 'chuong-row', 'chuong-content'],
+    ['TruyenYY', 'https://truyenyy.online', '/truyen/test', '/truyen/test/chuong-1', '', 'reader-text'],
+]) {
+    const content = contentClass ? 'class="' + contentClass + '"' : 'id="content_chap"';
+    const story = '<h1>Truyện thử</h1><div class="' + listClass + '"><a href="' +
+        chapterPath + '">Chương 1</a></div>';
+    const app = {
+        async scheduleRequest({ url }) {
+            const body = url === base + chapterPath ? '<div ' + content + '><p>Đoạn thử.</p></div>' :
+                url === base + storyPath ? story : '<a href="' + storyPath + '">Truyện thử</a>';
+            return [{ status: 200 }, body];
+        },
+        arrayBufferToUTF8String: value => value,
+        sleep: async () => {},
+    };
+    const ctx = vm.createContext({ Application: app });
+    vm.runInContext(fs.readFileSync('bundles/0.9/stable/' + id + '/index.js', 'utf8'), ctx);
+    const novel = ctx.source[id];
+    assert.equal((await novel.getDiscoverSectionItems({ id: 'latest' })).items.length, 1);
+    const details = await novel.getMangaDetails(storyPath);
+    const list = await novel.getChapters(details);
+    assert.equal(list.length, 1);
+    assert((await novel.getChapterDetails(list[0])).html.includes('Đoạn thử.'));
+}
 console.log('Paperback 0.9 novel smoke tests passed.');

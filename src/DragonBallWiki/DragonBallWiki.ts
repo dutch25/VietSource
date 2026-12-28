@@ -1,4 +1,5 @@
 import {
+    BadgeColor,
     Chapter,
     ChapterDetails,
     HomeSection,
@@ -17,7 +18,7 @@ import { Parser } from './DragonBallWikiParser'
 const BASE_URL = 'https://dragonballwiki.net/doctruyen'
 
 export const DragonBallWikiInfo: SourceInfo = {
-    version: '1.0.6',
+    version: '1.0.7',
     name: 'DragonBallWiki',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -25,7 +26,10 @@ export const DragonBallWikiInfo: SourceInfo = {
     description: 'Extension for dragonballwiki.net/doctruyen',
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: BASE_URL,
-    sourceTags: [],
+    sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
+        { text: "Manga", type: BadgeColor.GREEN },
+    ],
 }
 
 export class DragonBallWiki extends Source {

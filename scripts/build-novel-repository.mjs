@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-// Keep the 0.9 novel build separate from the repository's legacy sources.
+// Compile HTML novel chapters with the newer SDK, then publish one combined catalogue.
 const root = process.cwd();
 const stage = path.join(root, '.bundle', 'paperback09');
 const output = path.join(root, 'bundles', '0.9', 'stable');
@@ -32,11 +32,27 @@ if (!hasVersion(sdk) || !hasVersion(toolchain) || !fs.existsSync(cli)) {
 }
 
 fs.mkdirSync(path.join(stage, 'src'), { recursive: true });
-fs.cpSync(path.join(root, 'src', 'TruyenFull'), path.join(stage, 'src', 'TruyenFull'), { recursive: true });
+const novels = ['TruyenFull', 'XaLoSach', 'TruyenHH', 'TruyenYY'];
+for (const id of novels) {
+    fs.cpSync(path.join(root, 'src', id), path.join(stage, 'src', id), { recursive: true });
+}
+fs.copyFileSync(path.join(root, 'src', 'novelCommon.ts'), path.join(stage, 'src', 'novelCommon.ts'));
 fs.writeFileSync(path.join(stage, 'deno.json'), JSON.stringify({
     name: 'Dutch25 Novel (0.9)', description: 'Vietnamese novel sources for Paperback 0.9',
 }));
 run(process.execPath, [cli, 'bundle'], stage);
 fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.cpSync(path.join(stage, 'bundles'), output, { recursive: true });
-console.log('Built Paperback 0.9 novel repository at bundles/0.9/stable');
+const legacyManifest = JSON.parse(fs.readFileSync(path.join(root, 'bundles', 'versioning.json'), 'utf8'));
+const manifestPath = path.join(output, 'versioning.json');
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const modernIds = new Set(manifest.sources.map(source => source.id));
+for (const source of legacyManifest.sources) {
+    if (modernIds.has(source.id)) continue;
+    fs.cpSync(path.join(root, 'bundles', source.id), path.join(output, source.id), { recursive: true });
+    manifest.sources.push(source);
+}
+manifest.repository = { name: 'Dutch25 Extensions (0.9)', description: 'Vietnamese manga and novel sources' };
+manifest.sources.sort((a, b) => a.id.localeCompare(b.id));
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+console.log('Built combined Paperback 0.9 repository at bundles/0.9/stable');

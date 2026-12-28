@@ -27,7 +27,7 @@ import {
 } from './MultpornSetting';
 
 export const MultpornInfo: SourceInfo = {
-    version: '1.0.5',
+    version: '1.0.6',
     name: 'Multporn',
     icon: 'icon.png',
     author: 'Dutch25',

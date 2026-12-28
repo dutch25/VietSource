@@ -32,7 +32,7 @@ function safeEncodeUrl(url: string): string {
 }
 
 export const VinaHentaiInfo: SourceInfo = {
-    version: '1.1.31',
+    version: '1.1.32',
     name: 'VinaHentai',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -41,6 +41,7 @@ export const VinaHentaiInfo: SourceInfo = {
     contentRating: ContentRating.ADULT,
     websiteBaseURL: DEFAULT_BASE_URL,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         { text: 'Adult', type: BadgeColor.RED },
         { text: '18+', type: BadgeColor.YELLOW },
     ],

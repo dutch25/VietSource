@@ -21,7 +21,7 @@ const BASE_URL = 'https://truyentuoitho.com'
 const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev'
 
 export const TruyenTuoiThoInfo: SourceInfo = {
-    version: '1.1.14',
+    version: '1.1.15',
     name: 'TruyenTuoiTho',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -30,6 +30,7 @@ export const TruyenTuoiThoInfo: SourceInfo = {
     contentRating: ContentRating.ADULT,
     websiteBaseURL: BASE_URL,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         { text: 'Adult', type: BadgeColor.RED },
         { text: '18+', type: BadgeColor.YELLOW },
     ],

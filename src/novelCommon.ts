@@ -1,0 +1,187 @@
+import {
+    ContentRating, DiscoverSectionType, type Chapter, type ChapterDetails, type DiscoverSection,
+    type DiscoverSectionItem, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
+} from '@paperback/types';
+import { parse } from 'parse5';
+
+interface Node {
+    nodeName: string;
+    tagName?: string;
+    value?: string;
+    attrs?: { name: string; value: string }[];
+    childNodes?: Node[];
+    parentNode?: Node;
+}
+
+function attr(n: Node, key: string): string { return n.attrs?.find(a => a.name === key)?.value ?? ''; }
+function hasClass(n: Node, key: string): boolean { return attr(n, 'class').split(/\s+/).includes(key); }
+function find(n: Node, test: (n: Node) => boolean): Node[] {
+    const result: Node[] = [], stack = [n];
+    while (stack.length) {
+        const item = stack.pop()!;
+        if (test(item)) result.push(item);
+        const children = item.childNodes ?? [];
+        for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    }
+    return result;
+}
+function text(n: Node, paragraphs = false): string {
+    if (n.nodeName === '#text') return n.value ?? '';
+    if (['script', 'style', 'iframe', 'noscript'].includes(n.tagName ?? '') || hasClass(n, 'hidden')) return '';
+    if (paragraphs && n.tagName === 'br') return '\n';
+    const value = (n.childNodes ?? []).map(c => text(c, paragraphs)).join('');
+    return paragraphs && ['p', 'div'].includes(n.tagName ?? '') ? value + '\n' : value;
+}
+function escapeXml(s: string): string {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+export interface NovelSite {
+    id: string;
+    base: string;
+    kind: 'xalo' | 'hh' | 'yy';
+}
+
+export class NovelSource {
+    constructor(private readonly site: NovelSite) {}
+    async initialise(): Promise<void> {}
+
+    private local(value: string): string {
+        const raw = value.trim();
+        const path = raw.startsWith(this.site.base + '/') ? raw.slice(this.site.base.length) : raw;
+        return path.startsWith('/') && !path.startsWith('//') ? path.split(/[?#]/)[0] : '';
+    }
+    private absolute(value: string): string {
+        if (/^https?:\/\//i.test(value)) return value;
+        if (value.startsWith('//')) return 'https:' + value;
+        return this.site.base + (value.startsWith('/') ? value : '/' + value);
+    }
+    private async page(path: string): Promise<Node> {
+        const [response, data] = await Application.scheduleRequest({
+            url: this.absolute(path), method: 'GET', headers: { Referer: this.site.base + '/' },
+        });
+        if (response.status < 200 || response.status >= 300) throw new Error(this.site.id + ': HTTP ' + response.status);
+        return parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
+    }
+    private isStory(path: string): boolean {
+        return this.site.kind === 'xalo' ? /^\/[^/]+-0\.html$/.test(path) : /^\/truyen\/[^/]+\/?$/.test(path);
+    }
+    private cards(root: Node): SearchResultItem[] {
+        const items = new Map<string, SearchResultItem>();
+        for (const a of find(root, n => n.tagName === 'a')) {
+            const path = this.local(attr(a, 'href'));
+            if (!this.isStory(path)) continue;
+            const titleNode = find(a, n => hasClass(n, 'line-clamp-2'))[0];
+            let title = (attr(a, 'title') || (titleNode && text(titleNode)) || text(a)).trim();
+            if (!title || title.length > 160 || /^(đọc |chương |\d{4}-)/i.test(title)) continue;
+            let image = find(a, n => n.tagName === 'img')[0];
+            if (!image && a.parentNode) image = find(a.parentNode, n => n.tagName === 'img')[0];
+            const src = image && (attr(image, 'data-src') || attr(image, 'src'));
+            const previous = items.get(path);
+            if (!previous || (!previous.imageUrl && src)) {
+                items.set(path, { mangaId: path, title, imageUrl: src ? this.absolute(src) : '' });
+            }
+        }
+        return Array.from(items.values());
+    }
+    async getDiscoverSections(): Promise<DiscoverSection[]> {
+        return [{ id: 'latest', title: 'Truyện đề cử và mới cập nhật', type: DiscoverSectionType.simpleCarousel }];
+    }
+    async getDiscoverSectionItems(section: DiscoverSection): Promise<PagedResults<DiscoverSectionItem>> {
+        if (section.id !== 'latest') return { items: [] };
+        return { items: this.cards(await this.page('/')).map(x => ({
+            type: 'simpleCarouselItem', mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
+        })) };
+    }
+    async getSearchResults(query: SearchQuery, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
+        const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
+        const q = encodeURIComponent(query.title || '');
+        const path = this.site.kind === 'xalo' ? '/' + q + '/tim-kiem.html' + (page > 1 ? '?P=' + page : '') :
+            this.site.kind === 'hh' ? '/?s=' + q + '&paged=' + page : '/tim-kiem?q=' + q + '&page=' + page;
+        const root = await this.page(path);
+        const items = this.cards(root);
+        const next = find(root, n => n.tagName === 'a' && (attr(n, 'rel') === 'next' ||
+            hasClass(n, 'next') || hasClass(n, 'next-page'))).length > 0;
+        return next && items.length ? { items, metadata: page + 1 } : { items };
+    }
+    async getMangaDetails(id: string): Promise<SourceManga> {
+        const path = this.local(id);
+        if (!this.isStory(path)) throw new Error('Invalid story URL');
+        const root = await this.page(path);
+        const meta = (key: string) => {
+            const m = find(root, n => n.tagName === 'meta' && (attr(n, 'property') === key || attr(n, 'name') === key))[0];
+            return m ? attr(m, 'content') : '';
+        };
+        const h = find(root, n => n.tagName === 'h1')[0];
+        const title = (h && text(h).trim()) || meta('og:title');
+        if (!title) throw new Error('Không tìm thấy truyện');
+        const cover = meta('og:image');
+        return { mangaId: path, mangaInfo: {
+            primaryTitle: title, secondaryTitles: [], synopsis: meta('og:description') || meta('description'),
+            thumbnailUrl: cover ? this.absolute(cover) : '', contentRating: ContentRating.MATURE,
+            shareUrl: this.absolute(path),
+        } };
+    }
+    async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
+        const path = this.local(sourceManga.mangaId);
+        if (!this.isStory(path)) throw new Error('Invalid story URL');
+        const chapters = new Map<string, Chapter>();
+        let last = 1;
+        const add = (id: string, title: string, num: number) => {
+            if (id && !chapters.has(id)) chapters.set(id, {
+                chapterId: id, sourceManga, title, chapNum: num, langCode: 'vi',
+            });
+        };
+        for (let page = 1; page <= last; page++) {
+            const suffix = page === 1 ? '' : this.site.kind === 'xalo' ? '?P=' + page : '?tc=' + page;
+            const root = await this.page(path + suffix);
+            if (this.site.kind === 'yy') {
+                const pattern = path.replace(/\/$/, '') + '/chuong-';
+                let max = 0;
+                for (const a of find(root, n => n.tagName === 'a')) {
+                    const link = this.local(attr(a, 'href'));
+                    if (!link.startsWith(pattern)) continue;
+                    const n = Number(link.slice(pattern.length));
+                    if (Number.isInteger(n) && n > max && n <= 30000) max = n;
+                }
+                // The detail page exposes the latest numbered chapter.
+                for (let n = 1; n <= max; n++) add(pattern + n, 'Chương ' + n, n);
+                break;
+            }
+            const list = find(root, n => hasClass(n, this.site.kind === 'xalo' ? 'chap-item' : 'chuong-row'));
+            for (const row of list) for (const a of find(row, n => n.tagName === 'a')) {
+                const id = this.local(attr(a, 'href'));
+                const title = text(a).trim();
+                const num = Number(title.match(/(?:chương|hồi)\s*([\d.]+)/i)?.[1]?.replace(/\./g, '') ?? 0);
+                if (id && num) add(id, title, num);
+            }
+            if (this.site.kind === 'xalo') {
+                const input = find(root, n => attr(n, 'id') === 'txtgo')[0];
+                const total = input?.parentNode && text(input.parentNode).match(/\/(\d+)/);
+                if (total) last = Math.min(500, Math.max(last, Number(total[1])));
+            } else {
+                for (const a of find(root, n => n.tagName === 'a')) {
+                    const pageNum = Number(attr(a, 'href').match(/[?&]tc=(\d+)/)?.[1] ?? 0);
+                    last = Math.min(500, Math.max(last, pageNum));
+                }
+            }
+            if (page < last) await Application.sleep(0.3);
+        }
+        if (!chapters.size) throw new Error('Không tìm thấy danh sách chương');
+        return Array.from(chapters.values()).sort((a, b) => b.chapNum - a.chapNum);
+    }
+    async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
+        const path = this.local(chapter.chapterId);
+        if (!path) throw new Error('Invalid chapter URL');
+        const root = await this.page(path);
+        const content = find(root, n => this.site.kind === 'xalo' ? attr(n, 'id') === 'content_chap' :
+            hasClass(n, this.site.kind === 'hh' ? 'chuong-content' : 'reader-text'))[0];
+        const body = content ? text(content, true).trim() : '';
+        if (!body) throw new Error('Không tìm thấy nội dung chương');
+        const paragraphs = body.split(/\n+/).map(x => x.trim()).filter(Boolean)
+            .map(x => '<p>' + escapeXml(x) + '</p>').join('');
+        const html = '<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>' + paragraphs + '</body></html>';
+        return { id: chapter.chapterId, mangaId: chapter.sourceManga.mangaId, type: 'html', html } as unknown as ChapterDetails;
+    }
+}

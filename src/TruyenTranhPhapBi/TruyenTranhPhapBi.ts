@@ -1,4 +1,5 @@
 import {
+    BadgeColor,
     Chapter,
     ChapterDetails,
     ContentRating,
@@ -147,7 +148,7 @@ const DONALD_CHAPTERS = [
 
 
 export const TruyenTranhPhapBiInfo: SourceInfo = {
-    version: '1.1.5',
+    version: '1.1.6',
     name: 'TruyenTranhPhapBi',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -155,7 +156,10 @@ export const TruyenTranhPhapBiInfo: SourceInfo = {
     description: 'Extension for truyentranhphapbi.blogspot.com',
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: BASE_URL,
-    sourceTags: [],
+    sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
+        { text: "Manga", type: BadgeColor.GREEN },
+    ],
     intents:
         SourceIntents.MANGA_CHAPTERS |
         SourceIntents.HOMEPAGE_SECTIONS |

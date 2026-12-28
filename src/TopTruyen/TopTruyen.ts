@@ -49,7 +49,7 @@ export const isLastPage = ($: CheerioAPI): boolean => {
 };
 
 export const TopTruyenInfo: SourceInfo = {
-    version: '1.1.18',
+    version: '1.1.19',
     name: 'TopTruyen',
     icon: 'icon.png',
     author: 'AlanNois',
@@ -58,6 +58,7 @@ export const TopTruyenInfo: SourceInfo = {
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: DEFAULT_BASE_URL,
     sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
         {
             text: 'Recommended',
             type: BadgeColor.BLUE

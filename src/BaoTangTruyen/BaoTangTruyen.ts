@@ -1,4 +1,5 @@
 import {
+    BadgeColor,
     Chapter,
     ChapterDetails,
     ContentRating,
@@ -25,7 +26,7 @@ import {
 } from './BaoTangTruyenSetting';
 
 export const BaoTangTruyenInfo: SourceInfo = {
-    version: '1.0.3',
+    version: '1.0.4',
     name: 'BaoTangTruyen',
     icon: 'icon.png',
     author: 'Dutch25',
@@ -33,7 +34,13 @@ export const BaoTangTruyenInfo: SourceInfo = {
     description: 'Extension đọc truyện tranh Manga, Manhwa, Manhua, Comic từ baotangtruyen.vip',
     contentRating: ContentRating.MATURE,
     websiteBaseURL: DEFAULT_BASE_URL,
-    sourceTags: [],
+    sourceTags: [
+        { text: "Vietnamese", type: BadgeColor.BLUE },
+        { text: "Manga", type: BadgeColor.GREEN },
+        { text: "Manhwa", type: BadgeColor.GREEN },
+        { text: "Manhua", type: BadgeColor.GREEN },
+        { text: "Comics", type: BadgeColor.GREEN },
+    ],
     intents:
         SourceIntents.MANGA_CHAPTERS |
         SourceIntents.HOMEPAGE_SECTIONS |

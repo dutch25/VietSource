@@ -1,14 +1,14 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'TruyenFull',
     icon: 'icon.png',
     description: 'Truyện chữ tiếng Việt từ etruyen.io',
     contentRating: ContentRating.MATURE,
     developers: [{ name: 'Dutch25' }],
     language: 'vi',
-    badges: [{ label: 'Novel', backgroundColor: '#15803d', textColor: '#ffffff' }],
+    badges: [{ label: 'Novel', backgroundColor: '#15803d', textColor: '#ffffff' }, { label: 'Vietnamese', backgroundColor: '#1E40AF', textColor: '#ffffff' }],
     capabilities: [
         SourceIntents.CHAPTER_PROVIDING,
         SourceIntents.DISCOVER_SECTION_PROVIDING,
