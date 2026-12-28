@@ -1,0 +1,42 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+// Keep the 0.9 novel build separate from the repository's legacy sources.
+const root = process.cwd();
+const stage = path.join(root, '.bundle', 'paperback09');
+const output = path.join(root, 'bundles', '0.9', 'stable');
+const version = '1.0.0-alpha.92';
+const cli = path.join(stage, 'node_modules', '@paperback', 'toolchain', 'dist', 'cli.mjs');
+const sdk = path.join(stage, 'node_modules', '@paperback', 'types', 'package.json');
+const toolchain = path.join(stage, 'node_modules', '@paperback', 'toolchain', 'package.json');
+
+function hasVersion(file) {
+    return fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).version === version;
+}
+
+function run(command, args, cwd) {
+    const result = spawnSync(command, args, {
+        cwd, stdio: 'inherit', shell: process.platform === 'win32' && command === 'npm.cmd',
+    });
+    if (result.error || result.status !== 0) throw result.error ?? new Error(command + ' failed');
+}
+
+fs.mkdirSync(stage, { recursive: true });
+if (!hasVersion(sdk) || !hasVersion(toolchain) || !fs.existsSync(cli)) {
+    run(process.platform === 'win32' ? 'npm.cmd' : 'npm', [
+        'install', '--prefix', stage, '--no-save', '--package-lock=false', '--ignore-scripts',
+        '--cache', path.join(root, '.bundle', 'npm-cache'),
+        '@paperback/types@' + version, '@paperback/toolchain@' + version,
+    ], root);
+}
+
+fs.mkdirSync(path.join(stage, 'src'), { recursive: true });
+fs.cpSync(path.join(root, 'src', 'TruyenFull'), path.join(stage, 'src', 'TruyenFull'), { recursive: true });
+fs.writeFileSync(path.join(stage, 'deno.json'), JSON.stringify({
+    name: 'Dutch25 Novel (0.9)', description: 'Vietnamese novel sources for Paperback 0.9',
+}));
+run(process.execPath, [cli, 'bundle'], stage);
+fs.mkdirSync(path.dirname(output), { recursive: true });
+fs.cpSync(path.join(stage, 'bundles'), output, { recursive: true });
+console.log('Built Paperback 0.9 novel repository at bundles/0.9/stable');

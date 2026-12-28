@@ -65,3 +65,5 @@ if (res.status !== 0) {
     }
     console.log(`Generated versioning.json (${sources.length} sources) and index.html.`);
 }
+
+await import('./build-novel-repository.mjs');
