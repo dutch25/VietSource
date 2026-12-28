@@ -23,6 +23,9 @@ for (const [id, base, home, story, chapter, search, path] of cases) {
             const route = parsed.pathname;
             let file;
             if (route === path) file = story;
+            else if (id === 'TruyenFull' && route.startsWith('/danh-sach/')) {
+                file = '.bundle/truyenfull-live/' + route.split('/')[2] + '.html';
+            }
             else if (route === '/') file = parsed.search && search ? search : home;
             else if (route.includes('tim-kiem')) file = search || home;
             else if (route.includes('/chuong/') || route.includes('/chuong-') || route.includes('/doc-truyen/')) file = chapter;
@@ -35,7 +38,10 @@ for (const [id, base, home, story, chapter, search, path] of cases) {
     const context = vm.createContext({ Application });
     vm.runInContext(fs.readFileSync('bundles/0.9/stable/' + id + '/index.js', 'utf8'), context);
     const source = context.source[id];
-    const cards = (await source.getDiscoverSectionItems({ id: 'latest' })).items;
+    const cards = [];
+    for (const section of await source.getDiscoverSections()) {
+        cards.push(...(await source.getDiscoverSectionItems(section)).items);
+    }
     assert(cards.length, id + ' no cards');
     for (const card of cards) assert(['http:', 'https:'].includes(new URL(card.imageUrl).protocol));
     if (search) {

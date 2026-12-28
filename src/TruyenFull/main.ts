@@ -6,6 +6,11 @@ import { parse } from 'parse5';
 import { novelCardImage, novelImageUrl, type ImageNode } from '../novelImages';
 
 const BASE = 'https://truyenfull.live';
+const SECTIONS = [
+    { id: 'hot', title: 'Truyện hot', path: '/danh-sach/truyen-hot/' },
+    { id: 'new', title: 'Mới cập nhật', path: '/danh-sach/truyen-moi/' },
+    { id: 'complete', title: 'Truyện hoàn thành', path: '/danh-sach/truyen-full/' },
+];
 interface Node extends ImageNode {
     value?: string;
     parentNode?: Node;
@@ -74,11 +79,12 @@ function cards(root: Node): SearchResultItem[] {
 class TruyenFullExtension {
     async initialise(): Promise<void> {}
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return [{ id: 'latest', title: 'Truyện nổi bật và mới cập nhật', type: DiscoverSectionType.simpleCarousel }];
+        return SECTIONS.map(({ id, title }) => ({ id, title, type: DiscoverSectionType.simpleCarousel }));
     }
     async getDiscoverSectionItems(section: DiscoverSection): Promise<PagedResults<DiscoverSectionItem>> {
-        if (section.id !== 'latest') return { items: [] };
-        return { items: cards(await page('/')).map(item => ({
+        const entry = SECTIONS.find(s => s.id === section.id);
+        if (!entry) return { items: [] };
+        return { items: cards(await page(entry.path)).filter(item => !item.imageUrl.endsWith('/static/icon.png')).map(item => ({
             type: 'simpleCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
         })) };
     }

@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-28T10:34:28.829Z",
+  "buildTime": "2026-12-28T12:43:22.557Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -542,6 +542,37 @@
       "id": "Multporn"
     },
     {
+      "version": "1.0.0",
+      "name": "Project Gutenberg",
+      "icon": "icon.png",
+      "description": "Sách điện tử và tiểu thuyết kinh điển thế giới · chủ yếu tiếng Anh",
+      "contentRating": "MATURE",
+      "developers": [
+        {
+          "name": "Dutch25"
+        }
+      ],
+      "language": "en",
+      "badges": [
+        {
+          "label": "Novel",
+          "backgroundColor": "#15803d",
+          "textColor": "#ffffff"
+        },
+        {
+          "label": "English",
+          "backgroundColor": "#1E40AF",
+          "textColor": "#ffffff"
+        }
+      ],
+      "capabilities": [
+        1,
+        4,
+        64
+      ],
+      "id": "ProjectGutenberg"
+    },
+    {
       "version": "1.1.19",
       "name": "TopTruyen",
       "icon": "icon.png",
@@ -617,7 +648,7 @@
       "id": "Tranh18"
     },
     {
-      "version": "1.0.4",
+      "version": "1.0.5",
       "name": "TruyenFull",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ truyenfull.live",
@@ -681,7 +712,7 @@
       "id": "TruyenGG"
     },
     {
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "TruyenHH",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenhh.com",
@@ -813,7 +844,7 @@
       "id": "TruyenTuoiTho"
     },
     {
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "TruyenYY",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenyy.online",
@@ -919,7 +950,38 @@
       "id": "VinaHentai"
     },
     {
-      "version": "1.0.2",
+      "version": "1.0.0",
+      "name": "WikiTruyện Việt",
+      "icon": "icon.png",
+      "description": "Tiểu thuyết và bản dịch tiếng Việt trên Wikisource",
+      "contentRating": "MATURE",
+      "developers": [
+        {
+          "name": "Dutch25"
+        }
+      ],
+      "language": "vi",
+      "badges": [
+        {
+          "label": "Novel",
+          "backgroundColor": "#15803d",
+          "textColor": "#ffffff"
+        },
+        {
+          "label": "Vietnamese",
+          "backgroundColor": "#1E40AF",
+          "textColor": "#ffffff"
+        }
+      ],
+      "capabilities": [
+        1,
+        4,
+        64
+      ],
+      "id": "WikiTruyenViet"
+    },
+    {
+      "version": "1.0.3",
       "name": "XaLoSach",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://xalosach.com",

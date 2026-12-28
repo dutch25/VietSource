@@ -63,7 +63,8 @@ const novelMetadata = novelCatalog.map(entry => {
     return {
         ...entry, name: source.name, version: source.version, language: source.language,
         contentRating: source.contentRating, badges: source.badges,
-        chapterFormat: 'HTML', sections: ['Discover', 'Search', 'Details', 'Chapters', 'Reader'],
+        chapterFormat: entry.id === 'ProjectGutenberg' ? 'HTML / EPUB' : 'HTML',
+        sections: ['Discover', 'Search', 'Details', 'Chapters', 'Reader'],
     };
 });
 fs.writeFileSync(path.join(output, 'novels.json'), JSON.stringify(novelMetadata, null, 2));

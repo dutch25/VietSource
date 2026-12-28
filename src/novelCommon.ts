@@ -44,6 +44,14 @@ export interface NovelSite {
     kind: 'xalo' | 'hh' | 'yy';
 }
 
+const HOME_SECTIONS: Record<NovelSite['kind'], string[]> = {
+    xalo: ['Truyện Nổi Bật', 'Mới Cập Nhật', 'Truyện Mới Hoàn Thành', 'Truyện Mới Ra Lò',
+        'Truyện Kỳ Huyễn Mới Cập Nhật', 'Truyện Võ Hiệp Mới Cập Nhật', 'Truyện Kinh Dị Mới Cập Nhật',
+        'Truyện Cổ Đại Mới Cập Nhật'],
+    hh: ['Đề cử hôm nay', 'Mới cập nhật', 'Truyện hot'],
+    yy: ['Đề cử tuần này', 'Mới cập nhật', 'Truyện mới'],
+};
+
 export class NovelSource {
     constructor(private readonly site: NovelSite) {}
     async initialise(): Promise<void> {}
@@ -73,9 +81,14 @@ export class NovelSource {
         for (const a of find(root, n => n.tagName === 'a')) {
             const path = this.local(attr(a, 'href'));
             if (!this.isStory(path)) continue;
-            const titleNode = find(a, n => hasClass(n, 'line-clamp-2'))[0];
-            let title = (attr(a, 'title') || (titleNode && text(titleNode)) || text(a)).trim();
-            if (!title || title.length > 160 || /^(đọc |chương |\d{4}-)/i.test(title)) continue;
+            const titleNode = find(a, n => hasClass(n, 'line-clamp-2') || n.tagName === 'h3' ||
+                hasClass(n, 'story_title'))[0];
+            let title = (attr(a, 'title') || (titleNode && text(titleNode)) || text(a)).replace(/\s+/g, ' ').trim();
+            if (this.site.kind === 'yy' && !titleNode) {
+                const cover = find(a, n => n.tagName === 'img' && /^Bìa truyện /i.test(attr(n, 'alt')))[0];
+                if (cover) title = attr(cover, 'alt').replace(/^Bìa truyện\s*/i, '').trim();
+            }
+            if (!title || title.length > 160 || /^(đọc |chương |hồi |full\b|hoàn thành\b|\d{4}-|\d{1,2}$)/i.test(title)) continue;
             const src = novelCardImage(a);
             const previous = items.get(path);
             const imageUrl = novelImageUrl(src, this.site.base, this.site.id);
@@ -86,13 +99,28 @@ export class NovelSource {
         return Array.from(items.values());
     }
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return [{ id: 'latest', title: 'Truyện đề cử và mới cập nhật', type: DiscoverSectionType.simpleCarousel }];
+        return HOME_SECTIONS[this.site.kind].map((title, index) => ({
+            id: String(index), title, type: DiscoverSectionType.simpleCarousel,
+        }));
     }
     async getDiscoverSectionItems(section: DiscoverSection): Promise<PagedResults<DiscoverSectionItem>> {
-        if (section.id !== 'latest') return { items: [] };
-        return { items: this.cards(await this.page('/')).map(x => ({
-            type: 'simpleCarouselItem', mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
-        })) };
+        const title = HOME_SECTIONS[this.site.kind][Number(section.id)];
+        if (!title) return { items: [] };
+        const root = await this.page('/');
+        const headings = find(root, n => n.tagName === 'h2' && text(n).trim().toLowerCase() === title.toLowerCase());
+        for (const heading of headings) {
+            let container = heading.parentNode;
+            let best: SearchResultItem[] = [];
+            for (let depth = 0; container && depth < 5; depth++, container = container.parentNode) {
+                if (find(container, n => n.tagName === 'h2').length > 1) break;
+                const items = this.cards(container);
+                if (items.length > best.length) best = items;
+            }
+            if (best.length) return { items: best.slice(0, 40).map(x => ({
+                type: 'simpleCarouselItem', mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
+            })) };
+        }
+        return { items: [] };
     }
     async getSearchResults(query: SearchQuery, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;

@@ -53,7 +53,7 @@ export function novelCardImage(anchor: ImageNode): string {
     for (let depth = 0; parent && depth < 5; depth++, parent = parent.parentNode) {
         const classes = attribute(parent, 'class').split(/\s+/);
         if (parent.tagName === 'li' || classes.some(c =>
-            ['story_item_hot', 'story_item', 'shelf-item', 'hero-inner', 'row', 'book-item', 'story-card'].includes(c))) {
+            ['story_item_hot', 'story_item', 'shelf-item', 'hero-inner', 'row', 'book-item', 'story-card', 'capnhat-item', 'truyen-col'].includes(c))) {
             // A hero can contain a list of other covers. Prefer its own cover.
             if (classes.includes('hero-inner')) {
                 const cover = descendants(parent, n => attribute(n, 'class').split(/\s+/).includes('hero-cover'))[0];
