@@ -3,9 +3,14 @@ import {
     type DiscoverSectionItem, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
 } from '@paperback/types';
 import { parse } from 'parse5';
-import { novelCardImage, novelImageUrl, type ImageNode } from '../novelImages';
+import { type ImageNode } from '../novelImages';
+import { COVER_PATHS } from './coverIndex';
 
 const BASE = 'https://truyenfull.live';
+function preview(path: string): string {
+    const name = COVER_PATHS.has(path) ? path.slice(1, -1) : 'default';
+    return 'https://dutch25.github.io/VietSource/0.9/stable/TruyenFull/static/covers/' + name + '.png';
+}
 const SECTIONS = [
     { id: 'hot', title: 'Truyện hot', path: '/danh-sach/truyen-hot/' },
     { id: 'new', title: 'Mới cập nhật', path: '/danh-sach/truyen-moi/' },
@@ -70,7 +75,7 @@ function cards(root: Node): SearchResultItem[] {
         const title = text(heading).trim();
         if (!storyPath(path) || !title || result.has(path)) continue;
         result.set(path, {
-            mangaId: path, title, imageUrl: novelImageUrl(novelCardImage(anchor), BASE, 'TruyenFull'),
+            mangaId: path, title, imageUrl: preview(path),
         });
     }
     return Array.from(result.values());
@@ -84,7 +89,7 @@ class TruyenFullExtension {
     async getDiscoverSectionItems(section: DiscoverSection): Promise<PagedResults<DiscoverSectionItem>> {
         const entry = SECTIONS.find(s => s.id === section.id);
         if (!entry) return { items: [] };
-        return { items: cards(await page(entry.path)).filter(item => !item.imageUrl.endsWith('/static/icon.png')).map(item => ({
+        return { items: cards(await page(entry.path)).map(item => ({
             type: 'simpleCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
         })) };
     }
@@ -105,7 +110,7 @@ class TruyenFullExtension {
         if (!title) throw new Error('Không tìm thấy truyện');
         return { mangaId: path, mangaInfo: {
             primaryTitle: title, secondaryTitles: [], synopsis: meta(root, 'og:description') || meta(root, 'description'),
-            thumbnailUrl: novelImageUrl(meta(root, 'og:image'), BASE, 'TruyenFull'),
+            thumbnailUrl: preview(path),
             contentRating: ContentRating.MATURE, contentType: 'novel', shareUrl: BASE + path,
         } };
     }

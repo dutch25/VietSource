@@ -74,7 +74,7 @@ for (const [id, markup, expected] of [
     ['XaLoSach', '<div class="story_item_hot"><a class="story_img" href="/test-0.html" style="background-image: url(\'https://images.example.org/a.jpg\')"></a><a href="/test-0.html">Tên truyện</a></div>', 'https://images.example.org/a.jpg'],
     ['TruyenHH', '<div class="hero-inner"><div class="hero-cover"><img src="//images.example.org/b.jpg"></div><a href="/truyen/test/">Tên truyện</a></div>', 'https://images.example.org/b.jpg'],
     ['TruyenYY', '<li><a href="/truyen/test"><img src="/cover.jpg">Tên truyện</a></li>', 'https://truyenyy.online/cover.jpg'],
-    ['TruyenFull', '<a href="/test/"><img src="/cover.jpg"><h3>Tên truyện</h3></a>', 'https://truyenfull.live/cover.jpg'],
+    ['TruyenFull', '<a href="/test/"><img src="/cover.jpg"><h3>Tên truyện</h3></a>', 'https://dutch25.github.io/VietSource/0.9/stable/TruyenFull/static/covers/default.png'],
 ]) {
     const app = {
         scheduleRequest: async () => [{ status: 200 }, id === 'TruyenFull' ? markup :
