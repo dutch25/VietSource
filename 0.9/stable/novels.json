@@ -118,5 +118,35 @@
       "Chapters",
       "Reader"
     ]
+  },
+  {
+    "id": "ProjectGutenberg",
+    "website": "https://www.gutenberg.org",
+    "parser": "EPUB->HTML (pure JS)",
+    "pagination": "Gutendex",
+    "name": "Project Gutenberg",
+    "version": "1.1.0",
+    "language": "en",
+    "contentRating": "SAFE",
+    "badges": [
+      {
+        "label": "Novel",
+        "backgroundColor": "#15803d",
+        "textColor": "#ffffff"
+      },
+      {
+        "label": "EPUB->HTML",
+        "backgroundColor": "#1E40AF",
+        "textColor": "#ffffff"
+      }
+    ],
+    "chapterFormat": "HTML",
+    "sections": [
+      "Discover",
+      "Search",
+      "Details",
+      "Chapters",
+      "Reader"
+    ]
   }
 ]
