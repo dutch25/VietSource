@@ -81,7 +81,7 @@ function hasNext(root: Node, href: string): boolean {
 }
 class TruyenYYExtension extends NovelSource {
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return [{ id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.simpleCarousel },
+        return [{ id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.featured },
             ...lists.map((s, i) => ({ id: String(i), title: s.title, type: DiscoverSectionType.simpleCarousel }))];
     }
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
@@ -89,7 +89,7 @@ class TruyenYYExtension extends NovelSource {
             const books = await Promise.all(adaptations.map(async ([path, title]) => {
                 try {
                     const detail = await this.getMangaDetails(path);
-                    return { type: 'simpleCarouselItem' as const, mangaId: path, title,
+                    return { type: 'featuredCarouselItem' as const, mangaId: path, title,
                         imageUrl: coverUrl(detail.mangaInfo.thumbnailUrl) };
                 } catch { return undefined; }
             }));

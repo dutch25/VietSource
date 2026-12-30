@@ -114,8 +114,12 @@ function cards(root: Node): SearchResultItem[] {
         const path = local(attr(anchor, 'href'));
         const title = text(heading).trim();
         if (!storyPath(path) || !title || result.has(path)) continue;
+        const row = anchor.parentNode?.parentNode;
+        const rowText = row ? text(row).replace(/\s+/g, ' ').trim() : '';
+        const chapSub = rowText.match(/Chương\s*\d+(?:\.\d+)?/i)?.[0];
         result.set(path, {
             mangaId: path, title, imageUrl: preview(path, novelCardImage(anchor)),
+            ...(chapSub ? { subtitle: chapSub } : {}),
         });
     }
     return Array.from(result.values());
@@ -138,8 +142,10 @@ class TruyenFullInterceptor extends PaperbackInterceptor {
 }
 
 class TruyenFullExtension {
+    private readonly interceptor = new TruyenFullInterceptor();
+
     async initialise(): Promise<void> {
-        new TruyenFullInterceptor().registerInterceptor();
+        this.interceptor.registerInterceptor();
     }
     async getDiscoverSections(): Promise<DiscoverSection[]> {
         return SECTIONS.map(({ id, title }) => ({ id, title, type: DiscoverSectionType.simpleCarousel }));
@@ -154,6 +160,7 @@ class TruyenFullExtension {
         const root = await page(entry.path + (number > 1 ? 'trang-' + number + '/' : ''));
         const items = cards(root).map(item => ({
             type: 'simpleCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
+            ...(item.subtitle ? { subtitle: item.subtitle } : {}),
         } as DiscoverSectionItem));
         const next = find(root, n => n.tagName === 'a' &&
             attr(n, 'href').includes(entry.path + 'trang-' + (number + 1) + '/')).length > 0;

@@ -113,8 +113,20 @@ export class NovelSource {
             const src = novelCardImage(a);
             const previous = items.get(path);
             const imageUrl = novelImageUrl(src, this.site.base, this.site.id);
+            let subtitle: string | undefined;
+            let parent = a.parentNode;
+            for (let depth = 0; parent && depth < 4; depth++, parent = parent.parentNode) {
+                const rawText = text(parent).replace(/\s+/g, ' ').trim();
+                if (rawText.length > 600) break;
+                const stat = rawText.match(/[\d.,]+\s*(?:[KMB]?\s*lượt (?:đọc|xem)|người theo dõi)/i)?.[0];
+                const chap = rawText.match(/Chương\s*\d+(?:\.\d+)?/i)?.[0];
+                if (stat || chap) {
+                    subtitle = [stat, chap].filter(Boolean).join(' · ');
+                    break;
+                }
+            }
             if (!previous || (previous.imageUrl.includes('/static/icon.png') && src)) {
-                items.set(path, { mangaId: path, title, imageUrl });
+                items.set(path, { mangaId: path, title, imageUrl, ...(subtitle ? { subtitle } : {}) });
             }
         }
         return Array.from(items.values());
@@ -137,6 +149,7 @@ export class NovelSource {
         const root = await this.page(path);
         const items = this.cards(root).map(x => ({
             type: 'simpleCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
+            ...(x.subtitle ? { subtitle: x.subtitle } : {}),
         }));
         const next = xalo ? '/the-loai/P' + (number + 1) + '/' + slug + '.html'
             : '/the-loai/' + slug + '/page/' + (number + 1) + '/';
