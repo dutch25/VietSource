@@ -1,0 +1,286 @@
+import {
+    ButtonRow,
+    ContentRating,
+    Form,
+    InputRow,
+    Section,
+    SelectRow,
+    type Chapter,
+    type DiscoverSectionItem,
+    type FormSectionElement,
+    type Metadata,
+    type PagedResults,
+    type SearchResultItem,
+    type SourceManga,
+    type TagSection,
+} from '@paperback/types';
+
+export function getStoredBaseUrl(defaultUrl: string): string {
+    const saved = Application.getState('baseUrl');
+    if (typeof saved === 'string' && saved.trim()) {
+        return saved.trim().replace(/\/+$/, '');
+    }
+    return defaultUrl.replace(/\/+$/, '');
+}
+
+export class DomainSettingsForm extends Form {
+    private currentUrl: string;
+
+    constructor(private readonly defaultUrl: string) {
+        super();
+        this.currentUrl = getStoredBaseUrl(defaultUrl);
+    }
+
+    override getSections(): FormSectionElement<unknown>[] {
+        return [
+            Section(
+                {
+                    id: 'domain_settings',
+                    header: 'Cài đặt nguồn',
+                    footer: `Mặc định: ${this.defaultUrl}`,
+                },
+                [
+                    InputRow('baseUrl', {
+                        title: 'URL cơ sở',
+                        value: this.currentUrl,
+                        onValueChange: Application.Selector(this as DomainSettingsForm, 'onUrlChange'),
+                    }),
+                    ButtonRow('resetUrl', {
+                        title: 'Khôi phục URL mặc định',
+                        onSelect: Application.Selector(this as DomainSettingsForm, 'onReset'),
+                    }),
+                ],
+            ),
+        ];
+    }
+
+    async onUrlChange(value: string): Promise<void> {
+        const trimmed = value.trim().replace(/\/+$/, '');
+        this.currentUrl = trimmed || this.defaultUrl;
+        Application.setState(this.currentUrl, 'baseUrl');
+    }
+
+    async onReset(): Promise<void> {
+        this.currentUrl = this.defaultUrl;
+        Application.setState(this.defaultUrl, 'baseUrl');
+        this.reloadForm();
+    }
+}
+
+export interface FilterGroupConfig {
+    id: string;
+    title: string;
+    items: { id: string; title: string }[];
+    maxItemCount?: number;
+}
+
+export class AdvancedFilterForm extends Form {
+    override get requiresExplicitSubmission(): boolean {
+        return true;
+    }
+
+    private readonly selected: Record<string, string[]> = {};
+
+    constructor(
+        private readonly groups: FilterGroupConfig[],
+        initial?: Record<string, unknown>,
+    ) {
+        super();
+        for (const group of groups) {
+            const initVal = initial?.[group.id];
+            if (Array.isArray(initVal)) {
+                this.selected[group.id] = initVal.filter((v): v is string => typeof v === 'string');
+            } else if (typeof initVal === 'string' && initVal) {
+                this.selected[group.id] = [initVal];
+            } else if (group.id === 'genres' && typeof initial?.genre === 'string' && initial.genre) {
+                this.selected[group.id] = [initial.genre];
+            } else {
+                this.selected[group.id] = [];
+            }
+        }
+    }
+
+    override getSections(): FormSectionElement<unknown>[] {
+        return this.groups.map(group =>
+            Section(group.id, [
+                SelectRow(group.id, {
+                    title: group.title,
+                    value: this.selected[group.id] ?? [],
+                    minItemCount: 0,
+                    maxItemCount: group.maxItemCount ?? 1,
+                    layout: 'list',
+                    items: group.items,
+                    onValueChange: Application.Selector(this as AdvancedFilterForm, 'onGroupChange_' + group.id),
+                }),
+            ]),
+        );
+    }
+
+    async onGroupChange_genres(value: string[]): Promise<void> {
+        this.selected['genres'] = value;
+    }
+
+    async onGroupChange_status(value: string[]): Promise<void> {
+        this.selected['status'] = value;
+    }
+
+    async onGroupChange_exclude(value: string[]): Promise<void> {
+        this.selected['exclude'] = value;
+    }
+
+    override async formDidSubmit(): Promise<void> {}
+    override formDidCancel(): void {}
+
+    getSearchQueryMetadata(): Metadata {
+        const meta: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(this.selected)) {
+            if (v.length > 0) meta[k] = v;
+        }
+        return meta;
+    }
+}
+
+export function installLegacyAppShim(): void {
+    const g = globalThis as Record<string, unknown>;
+    if (g.App) return;
+    g.App = {
+        createSourceStateManager: () => ({
+            retrieve: async (k: string) => Application.getState(k),
+            store: async (k: string, v: unknown) => Application.setState(v as string, k),
+        }),
+        createRequestManager: () => ({}),
+        createRequest: (obj: unknown) => obj,
+        createDUISection: (obj: unknown) => obj,
+        createDUIInputField: (obj: unknown) => obj,
+        createDUIButton: (obj: unknown) => obj,
+        createHomeSection: (obj: unknown) => obj,
+        createPartialSourceManga: (obj: unknown) => obj,
+        createSourceManga: (obj: unknown) => obj,
+        createMangaInfo: (obj: unknown) => obj,
+        createChapter: (obj: unknown) => obj,
+        createChapterDetails: (obj: unknown) => obj,
+        createPagedResults: (obj: unknown) => obj,
+        createTagSection: (obj: unknown) => obj,
+        createTag: (obj: unknown) => obj,
+    };
+}
+
+export interface LegacyMangaTile {
+    mangaId: string;
+    title: string;
+    image: string;
+    subtitleText?: string;
+}
+
+export function to09SearchItems(tiles: LegacyMangaTile[]): SearchResultItem[] {
+    return tiles.map(t => ({
+        mangaId: t.mangaId,
+        title: t.title || t.mangaId,
+        imageUrl: t.image,
+        ...(t.subtitleText ? { subtitle: t.subtitleText } : {}),
+    }));
+}
+
+export function to09CarouselItems(tiles: LegacyMangaTile[], featured = false): DiscoverSectionItem[] {
+    return tiles.map(t => featured
+        ? {
+            type: 'featuredCarouselItem' as const,
+            mangaId: t.mangaId,
+            title: t.title || t.mangaId,
+            imageUrl: t.image,
+            ...(t.subtitleText ? { supertitle: t.subtitleText } : {}),
+        }
+        : {
+            type: 'simpleCarouselItem' as const,
+            mangaId: t.mangaId,
+            title: t.title || t.mangaId,
+            imageUrl: t.image,
+            ...(t.subtitleText ? { subtitle: t.subtitleText } : {}),
+        });
+}
+
+export function to09SourceManga(legacy: any, fallbackRating: ContentRating, shareUrl: string): SourceManga {
+    const info = legacy?.mangaInfo ?? {};
+    const titles: string[] = Array.isArray(info.titles) ? info.titles.filter(Boolean) : [];
+    const primaryTitle = titles[0] || legacy?.id || 'Unknown';
+    const rawTags = Array.isArray(info.tags) ? info.tags : [];
+    const tagGroups: TagSection[] = rawTags.map((tg: any) => ({
+        id: String(tg.id ?? 'tags'),
+        title: String(tg.label ?? 'Thể Loại'),
+        tags: (Array.isArray(tg.tags) ? tg.tags : []).map((t: any) => ({
+            id: String(t.id ?? ''),
+            title: String(t.label ?? t.title ?? ''),
+        })),
+    }));
+    const rawRating = String(info.rating ?? '').toUpperCase();
+    const contentRating = rawRating === 'ADULT'
+        ? ContentRating.ADULT
+        : rawRating === 'MATURE'
+            ? ContentRating.MATURE
+            : rawRating === 'EVERYONE' || rawRating === 'SAFE'
+                ? ContentRating.EVERYONE
+                : fallbackRating;
+
+    return {
+        mangaId: String(legacy?.id ?? ''),
+        mangaInfo: {
+            primaryTitle,
+            secondaryTitles: titles.slice(1),
+            thumbnailUrl: String(info.image ?? ''),
+            synopsis: String(info.desc ?? ''),
+            author: info.author ? String(info.author) : undefined,
+            artist: info.artist ? String(info.artist) : undefined,
+            status: info.status ? String(info.status) : undefined,
+            tagGroups,
+            contentRating,
+            shareUrl,
+        },
+    };
+}
+
+export function to09Chapters(legacyChapters: any[], sourceManga: SourceManga): Chapter[] {
+    return (legacyChapters ?? []).map((ch: any, idx: number) => ({
+        chapterId: String(ch.id ?? ''),
+        sourceManga,
+        title: String(ch.name ?? ch.title ?? '').trim() || `Chapter ${ch.chapNum ?? idx + 1}`,
+        chapNum: typeof ch.chapNum === 'number' && !isNaN(ch.chapNum) ? ch.chapNum : idx + 1,
+        langCode: String(ch.langCode ?? 'vi'),
+        ...(ch.time instanceof Date && !isNaN(ch.time.getTime()) ? { publishDate: ch.time } : {}),
+        ...(typeof ch.volume === 'number' ? { volume: ch.volume } : {}),
+        sortingIndex: typeof ch.sortingIndex === 'number' ? ch.sortingIndex : idx,
+    }));
+}
+
+export function expose09Extension<T extends {
+    initialise(): Promise<void>;
+    getDiscoverSections(): Promise<any[]>;
+    getDiscoverSectionItems(section: any, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>>;
+    getSearchResults(query: any, metadata?: unknown, sortingOption?: any): Promise<PagedResults<SearchResultItem>>;
+    getMangaDetails(mangaId: string): Promise<SourceManga>;
+    getChapters(sourceManga: SourceManga): Promise<Chapter[]>;
+    getChapterDetails(chapter: Chapter): Promise<any>;
+    getSortingOptions?(query: any): Promise<any[]>;
+    getAdvancedSearchForm?(query: any): Promise<Form>;
+    getSettingsForm?(): Promise<Form>;
+    cloudflareBypassCompleted?(request: any, cookies: any[], localStorage: Record<string, string>): Promise<void>;
+    saveCloudflareBypassCookies?(cookies: any[]): Promise<void>;
+}>(ext: T) {
+    return {
+        initialise: ext.initialise.bind(ext),
+        getDiscoverSections: ext.getDiscoverSections.bind(ext),
+        getDiscoverSectionItems: ext.getDiscoverSectionItems.bind(ext),
+        getSearchResults: ext.getSearchResults.bind(ext),
+        getMangaDetails: ext.getMangaDetails.bind(ext),
+        getChapters: ext.getChapters.bind(ext),
+        getChapterDetails: ext.getChapterDetails.bind(ext),
+        async getViewMoreItems(id: string, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
+            const section = (await ext.getDiscoverSections()).find(s => s.id === id);
+            return section ? ext.getDiscoverSectionItems(section, metadata) : { items: [] };
+        },
+        ...(typeof ext.getSortingOptions === 'function' ? { getSortingOptions: ext.getSortingOptions.bind(ext) } : {}),
+        ...(typeof ext.getAdvancedSearchForm === 'function' ? { getAdvancedSearchForm: ext.getAdvancedSearchForm.bind(ext) } : {}),
+        ...(typeof ext.getSettingsForm === 'function' ? { getSettingsForm: ext.getSettingsForm.bind(ext) } : {}),
+        ...(typeof ext.cloudflareBypassCompleted === 'function' ? { cloudflareBypassCompleted: ext.cloudflareBypassCompleted.bind(ext) } : {}),
+        ...(typeof ext.saveCloudflareBypassCookies === 'function' ? { saveCloudflareBypassCookies: ext.saveCloudflareBypassCookies.bind(ext) } : {}),
+    };
+}
