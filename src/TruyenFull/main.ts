@@ -225,7 +225,8 @@ class TruyenFullExtension {
         const genre = typeof query.metadata?.genre === 'string' ? query.metadata.genre : '';
         let path: string;
         if (genre && !query.title?.trim()) {
-            path = `/the-loai/${genre}/${number > 1 ? 'trang-' + number + '/' : ''}`;
+            const fullSuffix = sortingOption?.id === 'full' ? 'hoan/' : '';
+            path = `/the-loai/${genre}/${fullSuffix}${number > 1 ? 'trang-' + number + '/' : ''}`;
         } else if (!query.title?.trim() && sortingOption?.id === 'hot') {
             path = `/danh-sach/truyen-hot/${number > 1 ? 'trang-' + number + '/' : ''}`;
         } else if (!query.title?.trim() && sortingOption?.id === 'full') {

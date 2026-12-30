@@ -282,7 +282,7 @@ export class NovelSource {
                     .map(([name, slug]) => ({
                         type: 'genresCarouselItem' as const,
                         name,
-                        searchQuery: { title: '', metadata: { genre: slug } },
+                        searchQuery: { title: '', filters: [{ id: 'genre', value: slug }] },
                     })),
             };
         }
