@@ -130,9 +130,14 @@ const CATEGORY_SECTIONS: Record<'xalo' | 'hh', [string, string][]> = {
         ['Kỳ Huyễn', 'ky-huyen'], ['Võ Hiệp', 'vo-hiep'],
         ['Hệ Thống', 'he-thong'], ['Cổ Đại', 'co-dai'], ['Mạt Thế', 'mat-the']],
     hh: [['Hay Hot', 'hay-hot'], ['Huyền Huyễn', 'huyen-huyen'],
-        ['Kiếm Hiệp', 'kiem-hiep'], ['Hệ Thống', 'he-thong'], ['Dị Giới', 'di-gioi'],
-        ['Dị Năng', 'di-nang'], ['Cổ Đại', 'co-dai'], ['Tiên Hiệp', 'tien-hiep'], ['Mạt Thế', 'mat-the']],
+        ['Kiếm Hiệp', 'kiem-hiep'], ['Hệ Thống', 'he-thong'], ['Tiên Hiệp', 'tien-hiep']],
 };
+
+const ALL_HH_GENRES: [string, string][] = [
+    ['Cổ Đại', 'co-dai'], ['Dị Giới', 'di-gioi'], ['Dị Năng', 'di-nang'],
+    ['Hay Hot', 'hay-hot'], ['Hệ Thống', 'he-thong'], ['Huyền Huyễn', 'huyen-huyen'],
+    ['Kiếm Hiệp', 'kiem-hiep'], ['Mạt Thế', 'mat-the'], ['Tiên Hiệp', 'tien-hiep'],
+];
 
 // Expose every required selector directly to the Paperback JavaScript bridge.
 export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'getDiscoverSections' |
@@ -212,6 +217,7 @@ export class NovelSource {
     private reqQueue: Promise<void> = Promise.resolve();
     private cachedUa = '';
     private readonly pageCache = new Map<string, { ts: number; node: Node }>();
+    private readonly chaptersCache = new Map<string, { ts: number; items: Chapter[] }>();
 
     constructor(private readonly site: NovelSite) {}
     async initialise(): Promise<void> {
@@ -232,7 +238,7 @@ export class NovelSource {
         const url = this.absolute(path);
         const now = Date.now();
         const hit = this.pageCache.get(url);
-        if (hit && now - hit.ts < 15000) return hit.node;
+        if (hit && now - hit.ts < 120000) return hit.node;
 
         const run = this.reqQueue.then(async () => {
             if (!this.cachedUa) {
@@ -258,7 +264,7 @@ export class NovelSource {
                 }
                 if (response.status === 429 || response.status === 503) {
                     const ra = Number(response.headers?.['retry-after'] ?? response.headers?.['Retry-After']);
-                    const waitSec = !isNaN(ra) && ra > 0 && ra <= 10 ? ra : 1.5 * (attempt + 1);
+                    const waitSec = !isNaN(ra) && ra > 0 && ra <= 15 ? ra : 2.0 * (attempt + 1);
                     await sleepSec(waitSec);
                     continue;
                 }
@@ -268,7 +274,7 @@ export class NovelSource {
             if (response.status < 200 || response.status >= 300) throw new Error(this.site.id + ': HTTP ' + response.status);
             const node = parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
             this.pageCache.set(url, { ts: Date.now(), node });
-            await sleepSec(0.25);
+            await sleepSec(0.15);
             return node;
         });
 
@@ -327,8 +333,9 @@ export class NovelSource {
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         if (this.site.kind === 'yy') return { items: [] };
         if (section.id === 'genres') {
+            const genreList = this.site.kind === 'hh' ? ALL_HH_GENRES : CATEGORY_SECTIONS[this.site.kind];
             return {
-                items: [...CATEGORY_SECTIONS[this.site.kind]]
+                items: [...genreList]
                     .sort((a, b) => a[0].localeCompare(b[0], 'vi', { sensitivity: 'base' }))
                     .map(([name, slug]) => ({
                         type: 'genresCarouselItem' as const,
@@ -366,7 +373,7 @@ export class NovelSource {
             : [];
     }
     async getAdvancedSearchForm(query: SearchQuery<Record<string, unknown>>): Promise<AdvancedSearchForm> {
-        const list = this.site.kind === 'yy' ? [] : CATEGORY_SECTIONS[this.site.kind];
+        const list = this.site.kind === 'yy' ? [] : (this.site.kind === 'hh' ? ALL_HH_GENRES : CATEGORY_SECTIONS[this.site.kind]);
         return new GenreSearchForm(
             list.map(([title, id]) => ({ id, title })),
             typeof query.metadata?.genre === 'string' ? query.metadata.genre : undefined,
@@ -419,6 +426,8 @@ export class NovelSource {
     async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
         const path = this.local(sourceManga.mangaId);
         if (!this.isStory(path)) throw new Error('Invalid story URL');
+        const cached = this.chaptersCache.get(path);
+        if (cached && Date.now() - cached.ts < 180000) return cached.items;
         const chapters = new Map<string, Chapter>();
         let last = 1;
         const add = (id: string, title: string, num: number) => {
@@ -459,10 +468,11 @@ export class NovelSource {
                     last = Math.min(500, Math.max(last, pageNum));
                 }
             }
-            if (page < last) await Application.sleep(0.3);
         }
         if (!chapters.size) throw new Error('Không tìm thấy danh sách chương');
-        return Array.from(chapters.values()).sort((a, b) => b.chapNum - a.chapNum);
+        const result = Array.from(chapters.values()).sort((a, b) => b.chapNum - a.chapNum);
+        this.chaptersCache.set(path, { ts: Date.now(), items: result });
+        return result;
     }
     async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
         const path = this.local(chapter.chapterId);
