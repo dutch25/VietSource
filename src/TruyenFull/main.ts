@@ -89,8 +89,9 @@ function escapeXml(value: string): string {
         .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 async function sleepSec(sec: number): Promise<void> {
-    const fn = (Application as unknown as { sleep?: (s: number) => Promise<void> }).sleep;
-    if (typeof fn === 'function') return fn(sec);
+    if (typeof (Application as unknown as { sleep?: unknown }).sleep === 'function') {
+        return (Application as unknown as { sleep: (s: number) => Promise<void> }).sleep(sec);
+    }
     if (typeof setTimeout === 'function') return new Promise(r => setTimeout(r, sec * 1000));
 }
 async function page(path: string): Promise<Node> {
