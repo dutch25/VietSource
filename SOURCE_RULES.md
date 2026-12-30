@@ -57,7 +57,7 @@ src/<SourceId>/
   - `title`: Tên chương rõ ràng (không để trống nếu site có tên chương, tránh app hiển thị `No Title` trong History).
   - `langCode`: `'vi'` (hoặc `'en'`).
   - `publishDate`: `Date` hợp lệ (nếu parse được).
-  - `sortingIndex`: Đảm bảo thứ tự chương chuẩn khi danh sách có ngoại truyện/volume.
+  - `sortingIndex`: Đảm bảo thứ tự chương chuẩn (`0` = chương cũ nhất → `N-1` = chương mới nhất, đồng bộ với chiều tăng của `chapNum`). Khi DOM liệt kê mới nhất lên đầu, phải scope selector đúng container danh sách chương (loại nút `Đọc từ đầu` / `Đọc mới nhất`) và gán `sortingIndex` + fallback `chapNum` theo chiều từ cũ đến mới.
 - **Load Full Chapters**: Với site phân trang danh sách chương hoặc load qua Ajax/API, phải duyệt hết các trang hoặc gọi đủ API để không bị thiếu chương đầu/cuối.
 
 ### D. Chapter Details (`ChapterDetails`)
@@ -110,7 +110,7 @@ src/<SourceId>/
    - Tìm từ khóa không tồn tại trả về `{ items: [] }`.
 5. **Manga Details & Chapters & History Test**:
    - `getMangaDetails()` trả về `primaryTitle` sạch, `thumbnailUrl` load được (không 403/404), `synopsis`, `author`, `tagGroups`.
-   - `getChapters()` lấy đủ **toàn bộ** chương (test truyện có > 100 chương nếu site phân trang), `chapNum` tăng/giảm đúng, `title` không rỗng để History hiển thị đúng.
+   - `getChapters()` lấy đủ **toàn bộ** chương (test truyện có > 100 chương nếu site phân trang), không trùng `chapterId`, không dính nút `Đọc từ đầu` / `Đọc mới nhất`, `chapNum` và `sortingIndex` đồng bộ cùng chiều tăng (cũ → mới), `title` không rỗng để History hiển thị đúng.
 6. **Chapter Reader Test**:
    - `getChapterDetails()` trả về danh sách ảnh (`pages.length > 0`) hoặc HTML (`html.length > 0`), kiểm tra ít nhất 1 ảnh/chương tải được HTTP 200 với header tương ứng.
 7. **Regression Suite**:

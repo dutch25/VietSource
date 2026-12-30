@@ -362,7 +362,13 @@ export function to09SourceManga(legacy: any, fallbackRating: ContentRating, shar
 }
 
 export function to09Chapters(legacyChapters: any[], sourceManga: SourceManga): Chapter[] {
-    return (legacyChapters ?? []).map((ch: any, idx: number) => ({
+    const list = legacyChapters ?? [];
+    const total = list.length;
+    const firstNum = total >= 2 && typeof list[0]?.chapNum === 'number' ? list[0].chapNum : NaN;
+    const lastNum = total >= 2 && typeof list[total - 1]?.chapNum === 'number' ? list[total - 1].chapNum : NaN;
+    const isDescending = !isNaN(firstNum) && !isNaN(lastNum) && firstNum > lastNum;
+
+    return list.map((ch: any, idx: number) => ({
         chapterId: String(ch.id ?? ''),
         sourceManga,
         title: String(ch.name ?? ch.title ?? '').trim() || `Chapter ${ch.chapNum ?? idx + 1}`,
@@ -370,7 +376,7 @@ export function to09Chapters(legacyChapters: any[], sourceManga: SourceManga): C
         langCode: String(ch.langCode ?? 'vi'),
         ...(ch.time instanceof Date && !isNaN(ch.time.getTime()) ? { publishDate: ch.time } : {}),
         ...(typeof ch.volume === 'number' ? { volume: ch.volume } : {}),
-        sortingIndex: typeof ch.sortingIndex === 'number' ? ch.sortingIndex : idx,
+        sortingIndex: typeof ch.sortingIndex === 'number' ? ch.sortingIndex : (isDescending ? total - 1 - idx : idx),
     }));
 }
 

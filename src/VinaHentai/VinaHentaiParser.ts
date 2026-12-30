@@ -186,15 +186,20 @@ export class Parser {
     }
 
     parseChapters($: CheerioAPI, mangaId?: string): Chapter[] {
-        const chapters: Chapter[] = []
+        const raw: Array<{ id: string; title: string; time: Date; parsedNum: number | null }> = []
         const seen = new Set<string>()
 
-        // Find chapter links matching /truyen-hentai/{mangaId}/{chapterId} or /manga/{mangaId}/{chapterId}
-        const selector = mangaId 
-            ? `a[href*="/${mangaId}/"]` 
-            : 'div.divide-y a[href*="/truyen-hentai/"], div.divide-y a[href*="/manga/"], a[href*="/truyen-hentai/"], a[href*="/manga/"]'
+        const scoped = mangaId
+            ? $(`div.overflow-y-auto.divide-y a[href*="/${mangaId}/"]`)
+            : $('div.overflow-y-auto.divide-y a[href*="/truyen-hentai/"], div.overflow-y-auto.divide-y a[href*="/manga/"]')
 
-        $(selector).each((_: any, el: any) => {
+        const links = scoped.length > 0
+            ? scoped
+            : $(mangaId
+                ? `a[href*="/${mangaId}/"]`
+                : 'div.divide-y a[href*="/truyen-hentai/"], div.divide-y a[href*="/manga/"], a[href*="/truyen-hentai/"], a[href*="/manga/"]')
+
+        links.each((_: any, el: any) => {
             const href = $(el).attr('href') ?? ''
             const parts = href.split('/').filter(Boolean)
             if (parts.length < 3) return // [prefix, mangaId, chapterId]
@@ -202,35 +207,50 @@ export class Parser {
             const prefix = parts[0]
             if (prefix !== 'truyen-hentai' && prefix !== 'manga') return
 
-            const chapterId = parts[2]
-            if (seen.has(chapterId)) return
+            const chapterId = parts[2].split('?')[0].split('#')[0]
+            if (!chapterId || seen.has(chapterId)) return
 
-            // Avoid banner / action buttons
             const titleSpan = $(el).find('.text-txt-primary, span[style*="line-clamp"], h3, h4').first()
-            let title = titleSpan.text().trim() || $(el).text().trim() || `Chapter ${chapterId}`
+            const title = (titleSpan.text().trim() || $(el).text().trim() || `Chapter ${chapterId}`).replace(/\s+/g, ' ')
 
             const lowerTitle = title.toLowerCase()
             if (lowerTitle.startsWith('đọc ') || lowerTitle.includes('từ đầu') || lowerTitle.includes('mới nhất') || lowerTitle.includes('đọc tiếp')) {
                 return
             }
 
-            const timeStr = $(el).find('time').first().attr('dateTime') ?? ''
+            const timeStr = $(el).find('time').first().attr('dateTime') ?? $(el).find('time').first().attr('datetime') ?? ''
             const time = timeStr ? new Date(timeStr) : new Date()
 
-            // Try to extract chapter number
-            const chapNumMatch = chapterId.match(/(?:chap|chapter|chuong)-?([\d.]+)/i) || title.match(/(?:chap|chapter|chuong)\s*([\d.]+)/i)
-            const chapNum = chapNumMatch ? parseFloat(chapNumMatch[1]) : (chapters.length + 1)
+            const chapNumMatch =
+                chapterId.match(/(?:chap|chapter|chuong|part|phan|tap|ep)[-_]?([\d.]+)/i) ||
+                title.match(/(?:chap|chapter|chuong|part|phan|tap|ep)\.?\s*([\d.]+)/i)
+            const parsedNum = chapNumMatch ? parseFloat(chapNumMatch[1]) : null
 
             seen.add(chapterId)
-            chapters.push(App.createChapter({
+            raw.push({
                 id: chapterId,
-                chapNum: isNaN(chapNum) ? (chapters.length + 1) : chapNum,
-                name: title,
-                time: time,
-            }))
+                title,
+                time: isNaN(time.getTime()) ? new Date() : time,
+                parsedNum: parsedNum !== null && !isNaN(parsedNum) ? parsedNum : null,
+            })
         })
 
-        return chapters
+        // vinahentai.love renders chapters newest-first in the DOM.
+        // Assign fallback chapNum and sortingIndex from oldest (0 / 1) to newest (N-1 / N).
+        const total = raw.length
+        return raw.map((item, idx) => {
+            const ascIdx = total - 1 - idx
+            const chapNum = item.parsedNum !== null ? item.parsedNum : ascIdx + 1
+            return {
+                ...App.createChapter({
+                    id: item.id,
+                    chapNum,
+                    name: item.title,
+                    time: item.time,
+                }),
+                sortingIndex: ascIdx,
+            } as Chapter
+        })
     }
 
     parseChapterPages($: CheerioAPI): string[] {
