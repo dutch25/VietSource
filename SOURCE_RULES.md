@@ -93,7 +93,8 @@ src/<SourceId>/
 ## 3. Bộ Test Case Bắt Buộc (A–Z) Trước Khi Push
 
 1. **Bundle & Exports Check**:
-   - Bundle sạch không lỗi TypeScript/esbuild.
+   - Bundle sạch bằng `format: 'iife', globalName: 'source'` (tạo `var source=(...)()`, **tuyệt đối không** dùng `format: 'cjs'` / `module.exports` vì JavaScriptCore trên iOS sẽ báo `Can't find variable: module`).
+   - Test sandbox không có `module`/`exports`/`require` để đảm bảo `source.<SourceId>` khởi tạo sạch.
    - `info.json` và `versioning.json` đúng `id`, `version`, `capabilities`, `contentRating`, `icon: "icon.png"`.
    - File `static/icon.png` tồn tại và copy đúng vào thư mục bundle.
 2. **Polyfill Smoke Test**:
