@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.12',
+    version: '1.0.13',
     name: 'BatCave',
     icon: 'icon.png',
     description: 'Extension for BatCave.biz - Read Western Comics (Marvel, DC, Indie) Online',

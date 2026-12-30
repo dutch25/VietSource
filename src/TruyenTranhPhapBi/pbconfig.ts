@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.1.9',
+    version: '1.1.10',
     name: 'TruyenTranhPhapBi',
     icon: 'icon.png',
     description: 'Extension for truyentranhphapbi.blogspot.com',

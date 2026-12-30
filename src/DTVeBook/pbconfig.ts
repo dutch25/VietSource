@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.9',
+    version: '1.0.10',
     name: 'DTVeBook',
     icon: 'icon.png',
     description: 'Kho sách & tiểu thuyết dịch tiếng Việt từ dtv-ebook.com.vn (giải nén EPUB sang HTML)',

@@ -17,7 +17,7 @@ src/<SourceId>/
 ```
 
 ### Quy chuẩn `pbconfig.ts` / `SourceInfo`
-- **`version`**: Semantic version (`x.y.z`). **Bắt buộc tăng version** mỗi lần sửa code để app nhận bản cập nhật.
+- **`version`**: Semantic version (`x.y.z`). **Bắt buộc tăng version (trong `pbconfig.ts`, `info.json`, và `versioning.json`) sau MỌI lần sửa code hoặc rebuild bundle `index.js`** — nếu giữ nguyên số version cũ, app Paperback sẽ không thấy bản mới để tự động cập nhật.
 - **`name`**: Tên hiển thị ngắn gọn, đúng chính tả.
 - **`icon`**: `'icon.png'` (nằm tại `static/icon.png`, không dùng SVG/WebP, không để trống).
 - **`description`**: Mô tả ngắn gọn nội dung + tên domain chính.
