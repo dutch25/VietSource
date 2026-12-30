@@ -4,6 +4,8 @@
 #import <AVFoundation/AVFoundation.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <Network/Network.h>
+#include "sherpa-onnx/c-api/c-api.h"
+#import "SherpaTarHelper.h"
 #import "EdgeTTSGEC.h"
 
 @interface VSOverlayWindow : UIWindow
@@ -33,6 +35,7 @@
 
 // Mini Player UI
 @property (nonatomic, strong) UIView *miniPlayer;
+@property (nonatomic, strong) UIView *readerHighlightView;
 @property (nonatomic, strong) UIView *statusDot;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UILabel *snippetLabel;
@@ -66,6 +69,9 @@
 @property (nonatomic, assign) CFTimeInterval lastScrollTs;
 @property (nonatomic, assign) BOOL isInBackground;
 @property (nonatomic, assign) BOOL remoteConfigured;
+@property (nonatomic, assign) const SherpaOnnxOfflineTts *sherpaTts;
+@property (nonatomic, strong) dispatch_queue_t sherpaQueue;
+@property (nonatomic, assign) BOOL sherpaDownloading;
 @property (nonatomic, strong) NSURLSession *ttsSession;
 @property (nonatomic, strong) NSMutableSet<NSURLSessionTask *> *activeTasks;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSData *> *audioCache;
@@ -116,6 +122,7 @@
         inst.audioCache = [NSMutableDictionary dictionary];
         inst.activeTasks = [NSMutableSet set];
         inst.visitedPageSignatures = [NSMutableSet set];
+        inst.sherpaQueue = dispatch_queue_create("com.vietsource.sherpa", DISPATCH_QUEUE_SERIAL);
 
         [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
             inst.isInBackground = YES;
@@ -226,6 +233,16 @@
 
     [self buildMiniPlayerInView:rootVC.view bounds:ov.bounds];
     ov.miniPlayer = self.miniPlayer;
+
+    UIView *hl = [[UIView alloc] initWithFrame:CGRectZero];
+    hl.backgroundColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.20];
+    hl.layer.cornerRadius = 6.0;
+    hl.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.40].CGColor;
+    hl.layer.borderWidth = 1.0;
+    hl.userInteractionEnabled = NO;
+    hl.hidden = YES;
+    [rootVC.view insertSubview:hl belowSubview:self.miniPlayer];
+    self.readerHighlightView = hl;
 
     self.overlayWindow = ov;
     self.floatingBtn = btn;
@@ -1133,6 +1150,115 @@
     });
 }
 
+- (NSString *)sherpaRootDir {
+    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    return [docs stringByAppendingPathComponent:@"VSTools_AI_Voice"];
+}
+
+- (NSString *)sherpaModelBaseDir {
+    return [[self sherpaRootDir] stringByAppendingPathComponent:@"vits-piper-vi_VN-vais1000-medium"];
+}
+
+- (BOOL)isSherpaModelInstalled {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *base = [self sherpaModelBaseDir];
+    BOOL isDir = NO;
+    return [fm fileExistsAtPath:[base stringByAppendingPathComponent:@"vi_VN-vais1000-medium.onnx"]] &&
+           [fm fileExistsAtPath:[base stringByAppendingPathComponent:@"tokens.txt"]] &&
+           [fm fileExistsAtPath:[base stringByAppendingPathComponent:@"espeak-ng-data"] isDirectory:&isDir] && isDir;
+}
+
+- (void)downloadSherpaModelTapped {
+    if (self.sherpaDownloading) {
+        [self showToast:@"Đang tải Model AI Offline, vui lòng chờ..."];
+        return;
+    }
+    self.sherpaDownloading = YES;
+    [self showMiniPlayerAnimated];
+    [self updateMiniPlayerUIWithState:@"Tải AI ~60MB..." dotColor:[UIColor systemBlueColor]];
+
+    NSURL *url = [NSURL URLWithString:@"https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2"];
+    __weak typeof(self) weakSelf = self;
+    NSURLSessionDownloadTask *dl = [self.ttsSession downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *resp, NSError *err) {
+        if (err || !location) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                weakSelf.sherpaDownloading = NO;
+                [weakSelf updateMiniPlayerUIWithState:@"Lỗi tải AI" dotColor:[UIColor systemRedColor]];
+                [weakSelf showToast:[NSString stringWithFormat:@"Không tải được Model AI: %@", err.localizedDescription ?: @"Network error"]];
+            });
+            return;
+        }
+        NSString *tmpPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"vi_model.tar.bz2"];
+        [[NSFileManager defaultManager] removeItemAtPath:tmpPath error:nil];
+        [[NSFileManager defaultManager] moveItemAtURL:location toURL:[NSURL fileURLWithPath:tmpPath] error:nil];
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf updateMiniPlayerUIWithState:@"Đang giải nén AI..." dotColor:[UIColor systemTealColor]];
+        });
+        BOOL ok = vs_extract_tar_bz2(tmpPath, [weakSelf sherpaRootDir]);
+        [[NSFileManager defaultManager] removeItemAtPath:tmpPath error:nil];
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            weakSelf.sherpaDownloading = NO;
+            if (ok && [weakSelf isSherpaModelInstalled]) {
+                [weakSelf showToast:@"Đã tải & cài đặt xong Model AI Tiếng Việt (Offline 100%)!"];
+                [weakSelf selectVoiceId:@"sherpa_vi" title:@"AI Offline (VITS)"];
+            } else {
+                [weakSelf updateMiniPlayerUIWithState:@"Lỗi giải nén AI" dotColor:[UIColor systemRedColor]];
+                [weakSelf showToast:@"Giải nén Model AI thất bại. Hãy thử lại qua Wi-Fi."];
+            }
+        });
+    }];
+    [dl resume];
+}
+
+- (void)fetchSherpaTTSForIndex:(NSInteger)idx token:(NSUInteger)token completion:(void (^)(NSData * _Nullable wav))completion {
+    if (idx < 0 || idx >= (NSInteger)self.chunks.count || ![self isSherpaModelInstalled]) {
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
+        return;
+    }
+    NSData *cached = self.audioCache[@(idx)];
+    if (cached) {
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(cached); });
+        return;
+    }
+    NSString *text = [self.chunks[idx] copy];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(self.sherpaQueue, ^{
+        if (!weakSelf || token != weakSelf.sessionToken) return;
+        if (!weakSelf.sherpaTts) {
+            NSString *base = [weakSelf sherpaModelBaseDir];
+            NSString *onnx = [base stringByAppendingPathComponent:@"vi_VN-vais1000-medium.onnx"];
+            NSString *tokens = [base stringByAppendingPathComponent:@"tokens.txt"];
+            NSString *espeak = [base stringByAppendingPathComponent:@"espeak-ng-data"];
+            SherpaOnnxOfflineTtsConfig cfg;
+            memset(&cfg, 0, sizeof(cfg));
+            cfg.model.vits.model = [onnx fileSystemRepresentation];
+            cfg.model.vits.tokens = [tokens fileSystemRepresentation];
+            cfg.model.vits.data_dir = [espeak fileSystemRepresentation];
+            cfg.model.vits.noise_scale = 0.667f;
+            cfg.model.vits.noise_scale_w = 0.8f;
+            cfg.model.vits.length_scale = 1.0f;
+            cfg.model.num_threads = 2;
+            cfg.model.debug = 0;
+            cfg.model.provider = "cpu";
+            weakSelf.sherpaTts = SherpaOnnxCreateOfflineTts(&cfg);
+        }
+        if (!weakSelf.sherpaTts) {
+            if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
+            return;
+        }
+        const SherpaOnnxGeneratedAudio *audio = SherpaOnnxOfflineTtsGenerate(weakSelf.sherpaTts, [text UTF8String], 0, 1.0f);
+        NSData *wav = audio ? vs_pcm_float_to_wav(audio->samples, audio->n, audio->sample_rate) : nil;
+        if (audio) SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (token != weakSelf.sessionToken) return;
+            if (wav) weakSelf.audioCache[@(idx)] = wav;
+            if (completion) completion(wav);
+        });
+    });
+}
+
 - (void)playCurrentChunk {
     if (self.currentChunk < 0 || self.currentChunk >= (NSInteger)self.chunks.count) {
         if (self.sleepMinutes == -1) {
@@ -1156,6 +1282,33 @@
 
     NSUInteger tok = self.sessionToken;
     self.isPaused = NO;
+
+    if ([self.selectedVoiceId isEqualToString:@"sherpa_vi"] ||
+        (![self isOnlineVoiceSelected] && [self isSherpaModelInstalled] && ![self.selectedVoiceId hasPrefix:@"ios_"])) {
+        if ([self isSherpaModelInstalled]) {
+            [self updateMiniPlayerUIWithState:@"AI Offline" dotColor:[UIColor systemPurpleColor]];
+            [self fetchSherpaTTSForIndex:self.currentChunk token:tok completion:^(NSData *wav) {
+                if (tok != self.sessionToken || self.isPaused) return;
+                if (wav) {
+                    NSError *err = nil;
+                    self.audioPlayer = [[AVAudioPlayer alloc] initWithData:wav error:&err];
+                    if (self.audioPlayer && !err) {
+                        self.audioPlayer.delegate = self;
+                        self.audioPlayer.enableRate = YES;
+                        self.audioPlayer.rate = self.speedMultiplier;
+                        self.audioPlayer.volume = self.ttsVolume;
+                        [self.audioPlayer prepareToPlay];
+                        [self.audioPlayer play];
+                        [self updateMiniPlayerUIWithState:@"Đang đọc (AI)" dotColor:[UIColor systemPurpleColor]];
+                        [self fetchSherpaTTSForIndex:(self.currentChunk + 1) token:tok completion:nil];
+                        return;
+                    }
+                }
+                [self speakChunkOffline:self.currentChunk];
+            }];
+            return;
+        }
+    }
 
     if ([self isOnlineVoiceSelected]) {
         [self updateMiniPlayerUIWithState:@"Đang tải" dotColor:[UIColor systemYellowColor]];
@@ -1414,6 +1567,16 @@
         @[@"ios_male", @"iOS Nam Trầm (Offline - Pitch 0.85)"],
         @[@"ios_female", @"iOS Nữ Thanh (Offline - Pitch 1.15)"],
     ];
+    if ([self isSherpaModelInstalled]) {
+        NSString *mark = [self.selectedVoiceId isEqualToString:@"sherpa_vi"] ? @"✓ " : @"";
+        [sheet addAction:[UIAlertAction actionWithTitle:[mark stringByAppendingString:@"AI Offline (VITS Neural Tiếng Việt)"] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            [self selectVoiceId:@"sherpa_vi" title:@"AI Offline (VITS)"];
+        }]];
+    } else {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"⬇ Tải Model AI Tiếng Việt (~60MB Offline)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            [self downloadSherpaModelTapped];
+        }]];
+    }
     for (NSArray<NSString *> *p in presets) {
         NSString *mark = [self.selectedVoiceId isEqualToString:p[0]] ? @"✓ " : @"";
         [sheet addAction:[UIAlertAction actionWithTitle:[mark stringByAppendingString:p[1]] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
@@ -1571,54 +1734,90 @@
     for (UIView *sub in view.subviews) [self findWebViewsInView:sub out:out];
 }
 
-- (void)findTextViewsInView:(UIView *)view out:(NSMutableArray<UITextView *> *)out {
-    if (view.hidden || view.alpha < 0.01) return;
-    if ([view isKindOfClass:[UITextView class]]) [out addObject:(UITextView *)view];
-    for (UIView *sub in view.subviews) [self findTextViewsInView:sub out:out];
+- (CGRect)findHighlightRectInView:(UIView *)view window:(UIWindow *)win n1:(NSString *)n1 n2:(NSString *)n2 {
+    if (view.hidden || view.alpha < 0.01) return CGRectZero;
+    if ([view isKindOfClass:[UITabBar class]] ||
+        [view isKindOfClass:[UINavigationBar class]] ||
+        [view isKindOfClass:[UIVisualEffectView class]]) return CGRectZero;
+
+    CGRect screenRect = [view convertRect:view.bounds toView:win];
+    if (!CGRectIsEmpty(screenRect) && !CGRectIntersectsRect(screenRect, win.bounds)) return CGRectZero;
+
+    if ([view isKindOfClass:[UILabel class]]) {
+        NSString *t = ((UILabel *)view).text ?: ((UILabel *)view).attributedText.string;
+        if (t.length >= 8 && ([t rangeOfString:n1 options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                              (n2.length >= 8 && [t rangeOfString:n2 options:NSCaseInsensitiveSearch].location != NSNotFound))) {
+            return [view convertRect:view.bounds toView:self.overlayWindow];
+        }
+    } else if ([view isKindOfClass:[UITextView class]]) {
+        UITextView *tv = (UITextView *)view;
+        NSString *t = tv.text ?: tv.attributedText.string;
+        NSRange hit = [t rangeOfString:n1 options:NSCaseInsensitiveSearch];
+        if (hit.location == NSNotFound && n2.length >= 8) hit = [t rangeOfString:n2 options:NSCaseInsensitiveSearch];
+        if (hit.location != NSNotFound) {
+            UITextPosition *p1 = [tv positionFromPosition:tv.beginningOfDocument offset:hit.location];
+            UITextPosition *p2 = [tv positionFromPosition:p1 offset:hit.length];
+            if (p1 && p2) {
+                UITextRange *tr = [tv textRangeFromPosition:p1 toPosition:p2];
+                CGRect r = [tv firstRectForRange:tr];
+                if (!CGRectIsEmpty(r) && !CGRectIsNull(r)) {
+                    return [tv convertRect:r toView:self.overlayWindow];
+                }
+            }
+            return [tv convertRect:tv.bounds toView:self.overlayWindow];
+        }
+    } else {
+        NSArray *elems = view.accessibilityElements;
+        if ([elems isKindOfClass:[NSArray class]]) {
+            for (id el in elems) {
+                if ([el respondsToSelector:@selector(accessibilityLabel)] && [el respondsToSelector:@selector(accessibilityFrame)]) {
+                    NSString *acc = [el accessibilityLabel];
+                    if (acc.length >= 8 && ([acc rangeOfString:n1 options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                                            (n2.length >= 8 && [acc rangeOfString:n2 options:NSCaseInsensitiveSearch].location != NSNotFound))) {
+                        CGRect accFrame = [el accessibilityFrame];
+                        if (!CGRectIsEmpty(accFrame)) {
+                            return [self.overlayWindow convertRect:accFrame fromCoordinateSpace:[UIScreen mainScreen].coordinateSpace];
+                        }
+                    }
+                }
+            }
+        }
+        NSString *acc = view.accessibilityLabel;
+        if (acc.length >= 8 && ([acc rangeOfString:n1 options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                                (n2.length >= 8 && [acc rangeOfString:n2 options:NSCaseInsensitiveSearch].location != NSNotFound))) {
+            return [view convertRect:view.bounds toView:self.overlayWindow];
+        }
+    }
+
+    for (UIView *sub in view.subviews) {
+        CGRect r = [self findHighlightRectInView:sub window:win n1:n1 n2:n2];
+        if (!CGRectIsEmpty(r)) return r;
+    }
+    return CGRectZero;
 }
 
 - (void)highlightChunkInReader:(NSString *)chunkText {
     if (self.isInBackground || chunkText.length < 8) return;
     UIWindow *appWin = [self appContentWindow];
+    if (!appWin) return;
     UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
     UIView *root = topVC.view ?: appWin;
 
-    // 1. Native UITextView (Paperback 0.9 NovelTextView)
-    NSMutableArray<UITextView *> *tvs = [NSMutableArray array];
-    [self findTextViewsInView:root out:tvs];
-    if (tvs.count > 0) {
-        NSString *n1 = [chunkText substringToIndex:MIN((NSUInteger)22, chunkText.length)];
-        NSString *n2 = (chunkText.length > 22) ? [chunkText substringWithRange:NSMakeRange(6, MIN((NSUInteger)16, chunkText.length - 6))] : n1;
-        UIColor *hlColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.26];
-        BOOL matchedNative = NO;
-        for (UITextView *tv in tvs) {
-            NSString *full = tv.attributedText.string ?: tv.text;
-            if (full.length < 10) continue;
-            NSRange fullRange = NSMakeRange(0, full.length);
-            NSMutableAttributedString *attrStr = tv.attributedText
-                ? [tv.attributedText mutableCopy]
-                : [[NSMutableAttributedString alloc] initWithString:full];
-            [attrStr removeAttribute:NSBackgroundColorAttributeName range:fullRange];
+    NSString *n1 = [chunkText substringToIndex:MIN((NSUInteger)22, chunkText.length)];
+    NSString *n2 = (chunkText.length > 22) ? [chunkText substringWithRange:NSMakeRange(6, MIN((NSUInteger)16, chunkText.length - 6))] : n1;
 
-            NSRange hit = [full rangeOfString:n1 options:NSCaseInsensitiveSearch];
-            if (hit.location == NSNotFound && n2.length >= 8) {
-                hit = [full rangeOfString:n2 options:NSCaseInsensitiveSearch];
-            }
-            if (hit.location != NSNotFound) {
-                // Expand highlight to the full sentence/line around hit
-                NSRange lineRange = [full lineRangeForRange:hit];
-                [attrStr addAttribute:NSBackgroundColorAttributeName value:hlColor range:lineRange];
-                matchedNative = YES;
-                tv.attributedText = attrStr;
-                if (tv.isScrollEnabled) [tv scrollRangeToVisible:lineRange];
-            } else {
-                tv.attributedText = attrStr;
-            }
-        }
-        if (matchedNative) return;
+    CGRect targetRect = [self findHighlightRectInView:root window:appWin n1:n1 n2:n2];
+    if (!CGRectIsEmpty(targetRect) && targetRect.size.height > 4 && targetRect.size.height < self.overlayWindow.bounds.size.height * 0.7) {
+        CGRect padded = CGRectInset(targetRect, -4, -2);
+        self.readerHighlightView.hidden = NO;
+        [UIView animateWithDuration:0.18 animations:^{
+            self.readerHighlightView.frame = padded;
+        }];
+        return;
     }
+    self.readerHighlightView.hidden = YES;
 
-    // 2. Fallback: WKWebView
+    // Fallback: WKWebView
     NSMutableArray<WKWebView *> *wvs = [NSMutableArray array];
     [self findWebViewsInView:root out:wvs];
     if (wvs.count == 0) return;
@@ -1653,19 +1852,12 @@
 }
 
 - (void)clearHighlightInReader {
+    self.readerHighlightView.hidden = YES;
+    self.readerHighlightView.frame = CGRectZero;
+
     UIWindow *appWin = [self appContentWindow];
     UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
     UIView *root = topVC.view ?: appWin;
-
-    NSMutableArray<UITextView *> *tvs = [NSMutableArray array];
-    [self findTextViewsInView:root out:tvs];
-    for (UITextView *tv in tvs) {
-        if (tv.attributedText.length > 0) {
-            NSMutableAttributedString *attrStr = [tv.attributedText mutableCopy];
-            [attrStr removeAttribute:NSBackgroundColorAttributeName range:NSMakeRange(0, attrStr.length)];
-            tv.attributedText = attrStr;
-        }
-    }
 
     NSMutableArray<WKWebView *> *wvs = [NSMutableArray array];
     [self findWebViewsInView:root out:wvs];
