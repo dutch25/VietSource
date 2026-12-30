@@ -60,7 +60,8 @@ export class Parser {
                 finalImage = `${proxyUrl}/?url=${encodeURIComponent(finalImage)}`
             }
 
-            results.push(App.createPartialSourceManga({ mangaId: id, title, image: finalImage }))
+            const subtitle = $('.latest-chap .chapter a, .chapter-item .chapter a, .chapter a', el).first().text().replace(/\s+/g, ' ').trim() || undefined
+            results.push(App.createPartialSourceManga({ mangaId: id, title, image: finalImage, ...(subtitle ? { subtitle } : {}) }))
         })
 
         return this.deduplicate(results)

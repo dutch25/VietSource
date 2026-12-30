@@ -62,8 +62,9 @@ function metrics(root: Node): Map<string, string> {
                 const value = nodeText(parent);
                 if (value.length > 1200) break;
                 const views = value.match(/[\d.,]+\s*[KMB]?\s*lượt đọc/i)?.[0];
+                const chapters = value.match(/\d+(?:[.,]\d+)?\s*chương/i)?.[0];
                 const rating = value.match(/(?:★\s*|Điểm\s*)[\d.,]+(?:\s*điểm)?/i)?.[0];
-                if (views || rating) { result.set(href, [views, rating].filter(Boolean).join(' · ')); break; }
+                if (views || chapters || rating) { result.set(href, [views, chapters, rating].filter(Boolean).join(' · ')); break; }
             }
         }
         stack.push(...(node.childNodes ?? []));

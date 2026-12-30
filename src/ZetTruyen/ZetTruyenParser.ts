@@ -39,11 +39,16 @@ export class Parser {
             title = title.replace(/\s+/g, ' ').trim();
             if (!title || title.toLowerCase() === 'poster' || title.toLowerCase() === 'zettruyen') return;
 
+            const container = $(el).parent();
+            const chapText = container.find(`a[href*="/truyen-tranh/${mangaId}/chuong-"]`).first().text().replace(/\s+/g, ' ').trim();
+            const subtitle = chapText || undefined;
+
             seen.add(mangaId);
             results.push(App.createPartialSourceManga({
                 mangaId,
                 title,
                 image,
+                ...(subtitle ? { subtitle } : {}),
             }));
         });
 
@@ -73,11 +78,15 @@ export class Parser {
                 image = `${baseUrl.replace(/\/+$/, '')}${image}`;
             }
 
+            const chapText = container.find(`a[href*="/truyen-tranh/${mangaId}/chuong-"]`).first().text().replace(/\s+/g, ' ').trim();
+            const subtitle = chapText || undefined;
+
             seen.add(mangaId);
             results.push(App.createPartialSourceManga({
                 mangaId,
                 title,
                 image,
+                ...(subtitle ? { subtitle } : {}),
             }));
         });
 
