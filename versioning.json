@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T05:09:42.158Z",
+  "buildTime": "2026-12-30T05:16:34.194Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -542,17 +542,17 @@
       "id": "Multporn"
     },
     {
-      "version": "1.1.0",
-      "name": "Project Gutenberg",
+      "version": "1.1.1",
+      "name": "ProjectGutenberg",
       "icon": "icon.png",
       "description": "Sách điện tử và tiểu thuyết kinh điển (giải nén EPUB sang HTML đọc trực tiếp)",
-      "contentRating": "SAFE",
+      "contentRating": "MATURE",
       "developers": [
         {
           "name": "Dutch25"
         }
       ],
-      "language": "en",
+      "language": "vi",
       "badges": [
         {
           "label": "Novel",

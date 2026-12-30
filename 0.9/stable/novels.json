@@ -124,10 +124,10 @@
     "website": "https://www.gutenberg.org",
     "parser": "EPUB->HTML (pure JS)",
     "pagination": "Gutendex",
-    "name": "Project Gutenberg",
-    "version": "1.1.0",
-    "language": "en",
-    "contentRating": "SAFE",
+    "name": "ProjectGutenberg",
+    "version": "1.1.1",
+    "language": "vi",
+    "contentRating": "MATURE",
     "badges": [
       {
         "label": "Novel",
