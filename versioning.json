@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T06:59:11.534Z",
+  "buildTime": "2026-12-30T07:01:09.729Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -176,17 +176,17 @@
       "id": "Doctruyen3Q"
     },
     {
-      "version": "1.0.7",
+      "version": "1.0.8",
       "name": "DragonBallWiki",
       "icon": "icon.png",
       "description": "Extension for dragonballwiki.net/doctruyen",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -200,39 +200,41 @@
         }
       ],
       "capabilities": [
+        1,
+        4,
         64
       ],
       "id": "DragonBallWiki"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "name": "EightMuses",
       "icon": "icon.png",
       "description": "Extension for EightMuses (8muses.io) - Free Adult Comics, 3D Cartoons & Manga",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "EightMuses"
     },
@@ -375,17 +377,17 @@
       "id": "HentaiVN"
     },
     {
-      "version": "1.0.4",
+      "version": "1.0.5",
       "name": "HoaPhungLieuNguyen",
       "icon": "icon.png",
       "description": "Extension đọc Hỏa Phụng Liêu Nguyên full HD, cập nhật liên tục từ hoaphunglieunguyen.com",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -401,88 +403,91 @@
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "HoaPhungLieuNguyen"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "name": "ILikeComix",
       "icon": "icon.png",
       "description": "Extension for ILikeComix (ilikecomix.com) - Western Porn Comics & 3D Comics",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "ILikeComix"
     },
     {
-      "version": "1.0.6",
+      "version": "1.0.7",
       "name": "KuroNeko",
       "icon": "icon.png",
       "description": "Extension that pulls manga from Kuro Neko (mimihentai.net)",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "KuroNeko"
     },
     {
-      "version": "1.1.16",
+      "version": "1.1.17",
       "name": "LuotTruyen",
       "icon": "icon.png",
       "description": "Extension that pulls manga from LuotTruyen",
       "contentRating": "MATURE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -493,9 +498,9 @@
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "LuotTruyen"
     },
@@ -803,17 +808,17 @@
       "id": "TruyenQQ"
     },
     {
-      "version": "1.1.6",
+      "version": "1.1.7",
       "name": "TruyenTranhPhapBi",
       "icon": "icon.png",
       "description": "Extension for truyentranhphapbi.blogspot.com",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -821,7 +826,7 @@
           "textColor": "#ffffff"
         },
         {
-          "label": "Manga",
+          "label": "Comics",
           "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         }
@@ -829,7 +834,6 @@
       "capabilities": [
         1,
         4,
-        16,
         64
       ],
       "id": "TruyenTranhPhapBi"
