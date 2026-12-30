@@ -153,7 +153,7 @@ class MiMiExtension {
                 items: [...genres].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' })).slice(0, 24).map(g => ({
                     type: 'genresCarouselItem' as const,
                     name: g.title,
-                    searchQuery: { title: '', metadata: { genres: [g.id] } },
+                    searchQuery: { title: '', filters: [{ id: 'genres', value: { [g.id]: 'included' } }] },
                 })),
             };
         }
@@ -184,7 +184,9 @@ class MiMiExtension {
         }
 
         const items = to09CarouselItems(parser.parseSearchResults(response.items ?? []) as any[], section.id === 'popular');
-        return items.length > 0 ? { items, metadata: page + 1 } : { items };
+        const totalPage = typeof response.totalPage === 'number' ? response.totalPage : typeof response.total_pages === 'number' ? response.total_pages : undefined;
+        const hasMore = items.length >= 25 && (totalPage === undefined || page < totalPage);
+        return hasMore ? { items, metadata: page + 1 } : { items };
     }
 
     async getSortingOptions(): Promise<{ id: string; label: string }[]> {
@@ -230,7 +232,9 @@ class MiMiExtension {
 
         const response = await apiRequest(endpoint, params);
         const items = to09SearchItems(parser.parseSearchResults(response.items ?? []) as any[]);
-        return items.length > 0 ? { items, metadata: page + 1 } : { items };
+        const totalPage = typeof response.totalPage === 'number' ? response.totalPage : typeof response.total_pages === 'number' ? response.total_pages : undefined;
+        const hasMore = items.length >= 25 && (totalPage === undefined || page < totalPage);
+        return hasMore ? { items, metadata: page + 1 } : { items };
     }
 
     async getMangaDetails(mangaId: string): Promise<SourceManga> {

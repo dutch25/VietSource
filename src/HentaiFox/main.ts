@@ -148,7 +148,7 @@ class HentaiFoxExtension {
                 items: [...genres].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' })).slice(0, 24).map(g => ({
                     type: 'genresCarouselItem' as const,
                     name: g.title,
-                    searchQuery: { title: '', metadata: { genres: [g.id] } },
+                    searchQuery: { title: '', filters: [{ id: 'genres', value: { [g.id]: 'included' } }] },
                 })),
             };
         }

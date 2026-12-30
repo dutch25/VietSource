@@ -121,7 +121,7 @@ class TruyenYYExtension extends NovelSource {
                 items: [...YY_GENRES].sort((a, b) => a[0].localeCompare(b[0], 'vi', { sensitivity: 'base' })).map(([name, slug]) => ({
                     type: 'genresCarouselItem' as const,
                     name,
-                    searchQuery: { title: '', metadata: { genre: slug } },
+                    searchQuery: { title: '', filters: [{ id: 'genre', value: slug }] },
                 })),
             };
         }

@@ -108,7 +108,7 @@ class ProjectGutenbergExtension {
                 items: [...TOPICS].sort((a, b) => a.localeCompare(b, 'vi', { sensitivity: 'base' })).map(name => ({
                     type: 'genresCarouselItem' as const,
                     name,
-                    searchQuery: { title: '', metadata: { genre: name } },
+                    searchQuery: { title: '', filters: [{ id: 'genre', value: name }] },
                 })),
             };
         }

@@ -149,7 +149,7 @@ class KuroNekoExtension {
                 items: [...genres].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' })).slice(0, 24).map(g => ({
                     type: 'genresCarouselItem' as const,
                     name: g.title,
-                    searchQuery: { title: '', metadata: { genres: [g.id] } },
+                    searchQuery: { title: '', filters: [{ id: 'genres', value: { [g.id]: 'included' } }] },
                 })),
             };
         }
@@ -204,7 +204,7 @@ class KuroNekoExtension {
 
         let url: string;
         if (!query.title?.trim() && numericIncluded.length === 0 && excluded.length === 0 && slugIncluded.length > 0) {
-            url = `${baseUrl}/the-loai/${encodeURIComponent(slugIncluded[0])}?page=${page}`;
+            url = `${baseUrl}/the-loai/${encodeURIComponent(slugIncluded[0])}?sort=${encodeURIComponent(sort)}&page=${page}`;
         } else {
             const params: string[] = [`sort=${encodeURIComponent(sort)}`, `page=${page}`];
             if (query.title?.trim()) params.push(`keyword=${encodeURIComponent(query.title.trim())}`);

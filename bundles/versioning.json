@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T08:42:00.941Z",
+  "buildTime": "2026-12-30T08:45:55.248Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -10,7 +10,7 @@
   },
   "sources": [
     {
-      "version": "1.0.10",
+      "version": "1.0.11",
       "name": "AllPornComic",
       "icon": "icon.png",
       "description": "Extension for AllPornComic (allporncomic.com) - Adult Comics, 3D, Hentai & Manhwa",
@@ -43,7 +43,7 @@
       "id": "AllPornComic"
     },
     {
-      "version": "1.0.9",
+      "version": "1.0.10",
       "name": "BaoTangTruyen",
       "icon": "icon.png",
       "description": "Extension đọc truyện tranh Manga, Manhwa, Manhua, Comic từ baotangtruyen.vip",
@@ -75,7 +75,7 @@
       "id": "BaoTangTruyen"
     },
     {
-      "version": "1.0.13",
+      "version": "1.0.14",
       "name": "BatCave",
       "icon": "icon.png",
       "description": "Extension for BatCave.biz - Read Western Comics (Marvel, DC, Indie) Online",
@@ -108,7 +108,7 @@
       "id": "BatCave"
     },
     {
-      "version": "1.0.7",
+      "version": "1.0.8",
       "name": "Doctruyen3Q",
       "icon": "icon.png",
       "description": "Extension that pulls manga from Doctruyen3Q",
@@ -175,7 +175,7 @@
       "id": "DragonBallWiki"
     },
     {
-      "version": "1.0.9",
+      "version": "1.0.10",
       "name": "EightMuses",
       "icon": "icon.png",
       "description": "Extension for EightMuses (8muses.io) - Free Adult Comics, 3D Cartoons & Manga",
@@ -207,7 +207,7 @@
       "id": "EightMuses"
     },
     {
-      "version": "1.2.28",
+      "version": "1.2.29",
       "name": "GocTruyenTranh",
       "icon": "icon.png",
       "description": "Extension that pulls manga from GocTruyenTranh",
@@ -243,7 +243,7 @@
       "id": "GocTruyenTranh"
     },
     {
-      "version": "1.0.12",
+      "version": "1.0.13",
       "name": "HentaiFox",
       "icon": "icon.png",
       "description": "Extension for hentaifox.com - Hentai Galleries, Manga & Doujinshi",
@@ -275,7 +275,7 @@
       "id": "HentaiFox"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.11",
       "name": "HentaiFoxTop",
       "icon": "icon.png",
       "description": "Extension for hentaifox.top - Hentai Manga & Doujinshi",
@@ -307,7 +307,7 @@
       "id": "HentaiFoxTop"
     },
     {
-      "version": "1.0.14",
+      "version": "1.0.15",
       "name": "HentaiVN",
       "icon": "icon.png",
       "description": "Extension for HentaiVN (hentaivnx.com) - Manga, Doujinshi & Manhwa 18+",
@@ -377,7 +377,7 @@
       "id": "HoaPhungLieuNguyen"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.11",
       "name": "ILikeComix",
       "icon": "icon.png",
       "description": "Extension for ILikeComix (ilikecomix.com) - Western Porn Comics & 3D Comics",
@@ -409,7 +409,7 @@
       "id": "ILikeComix"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.11",
       "name": "KuroNeko",
       "icon": "icon.png",
       "description": "Extension that pulls manga from Kuro Neko (mimihentai.net)",
@@ -442,7 +442,7 @@
       "id": "KuroNeko"
     },
     {
-      "version": "1.1.21",
+      "version": "1.1.22",
       "name": "LuotTruyen",
       "icon": "icon.png",
       "description": "Extension that pulls manga from LuotTruyen",
@@ -473,7 +473,7 @@
       "id": "LuotTruyen"
     },
     {
-      "version": "1.1.14",
+      "version": "1.1.15",
       "name": "MiMi",
       "icon": "icon.png",
       "description": "Extension that pulls manga from MiMi",
@@ -509,7 +509,7 @@
       "id": "MiMi"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.11",
       "name": "Multporn",
       "icon": "icon.png",
       "description": "Extension for Multporn (multporn.net) - Porn Comics, Hentai Manga & 3D",
@@ -541,7 +541,7 @@
       "id": "Multporn"
     },
     {
-      "version": "1.1.25",
+      "version": "1.1.26",
       "name": "TopTruyen",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TopTruyen.",
@@ -576,7 +576,7 @@
       "id": "TopTruyen"
     },
     {
-      "version": "1.0.14",
+      "version": "1.0.15",
       "name": "Tranh18",
       "icon": "icon.png",
       "description": "Extension for Tranh18.cc (Truyện tranh Manhwa 18+ tiếng Việt)",
@@ -614,7 +614,7 @@
       "id": "Tranh18"
     },
     {
-      "version": "1.0.20",
+      "version": "1.0.21",
       "name": "TruyenFull",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ truyenfull.live",
@@ -645,7 +645,7 @@
       "id": "TruyenFull"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.11",
       "name": "TruyenGG",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TruyenGG (truyenggvn.com)",
@@ -709,7 +709,7 @@
       "id": "TruyenHH"
     },
     {
-      "version": "1.1.16",
+      "version": "1.1.17",
       "name": "TruyenQQ",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TruyenQQ.",
@@ -776,7 +776,7 @@
       "id": "TruyenTranhPhapBi"
     },
     {
-      "version": "1.1.21",
+      "version": "1.1.22",
       "name": "TruyenTuoiTho",
       "icon": "icon.png",
       "description": "Extension for truyentuoitho.com (Madara Theme with Proxy Support)",
@@ -804,7 +804,7 @@
       "id": "TruyenTuoiTho"
     },
     {
-      "version": "1.0.15",
+      "version": "1.0.16",
       "name": "TruyenYY",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenyy.online",
@@ -941,7 +941,7 @@
       "id": "XaLoSach"
     },
     {
-      "version": "1.0.13",
+      "version": "1.0.14",
       "name": "ZetTruyen",
       "icon": "icon.png",
       "description": "Extension đọc truyện tranh Manhwa online từ ZetTruyen.",

@@ -359,7 +359,7 @@ class DTVeBookExtension {
         sectionItemsCache.set('genres', DTV_GENRES.map(name => ({
             type: 'genresCarouselItem' as const,
             name,
-            searchQuery: { title: '', metadata: { genre: name } },
+            searchQuery: { title: '', filters: [{ id: 'genre', value: name }] },
         })));
 
         return sections;
