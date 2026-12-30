@@ -162,22 +162,59 @@
     [self bringToFrontIfNeeded];
 }
 
-- (void)findWebViewsInView:(UIView *)view out:(NSMutableArray<WKWebView *> *)out {
+- (void)collectTextFromView:(UIView *)view
+                   webViews:(NSMutableArray<WKWebView *> *)webViews
+                     chunks:(NSMutableArray<NSString *> *)chunks
+                       seen:(NSMutableSet<NSString *> *)seen
+                      stats:(NSMutableDictionary<NSString *, NSNumber *> *)stats {
+    if (view.hidden || view.alpha < 0.01) return;
+
     if ([view isKindOfClass:[WKWebView class]]) {
-        [out addObject:(WKWebView *)view];
+        [webViews addObject:(WKWebView *)view];
+        stats[@"wv"] = @([stats[@"wv"] integerValue] + 1);
+    } else if ([view isKindOfClass:[UITextView class]]) {
+        stats[@"tv"] = @([stats[@"tv"] integerValue] + 1);
+        UITextView *tv = (UITextView *)view;
+        NSString *t = (tv.text.length > 0 ? tv.text : tv.attributedText.string);
+        [self appendCandidateText:t toChunks:chunks seen:seen];
+    } else if ([view isKindOfClass:[UILabel class]]) {
+        stats[@"lbl"] = @([stats[@"lbl"] integerValue] + 1);
+        UILabel *lbl = (UILabel *)view;
+        NSString *t = (lbl.text.length > 0 ? lbl.text : lbl.attributedText.string);
+        [self appendCandidateText:t toChunks:chunks seen:seen];
+    } else {
+        NSString *acc = view.accessibilityLabel;
+        if (acc.length > 0) {
+            stats[@"acc"] = @([stats[@"acc"] integerValue] + 1);
+            [self appendCandidateText:acc toChunks:chunks seen:seen];
+        }
+        NSArray *elems = view.accessibilityElements;
+        if ([elems isKindOfClass:[NSArray class]]) {
+            for (id el in elems) {
+                if ([el respondsToSelector:@selector(accessibilityLabel)]) {
+                    NSString *elAcc = [el accessibilityLabel];
+                    if (elAcc.length > 0) {
+                        stats[@"acc"] = @([stats[@"acc"] integerValue] + 1);
+                        [self appendCandidateText:elAcc toChunks:chunks seen:seen];
+                    }
+                }
+            }
+        }
     }
+
     for (UIView *sub in view.subviews) {
-        [self findWebViewsInView:sub out:out];
+        [self collectTextFromView:sub webViews:webViews chunks:chunks seen:seen stats:stats];
     }
 }
 
-- (void)findTextViewsInView:(UIView *)view out:(NSMutableArray<UITextView *> *)out {
-    if ([view isKindOfClass:[UITextView class]] && !view.hidden) {
-        [out addObject:(UITextView *)view];
-    }
-    for (UIView *sub in view.subviews) {
-        [self findTextViewsInView:sub out:out];
-    }
+- (void)appendCandidateText:(NSString *)raw toChunks:(NSMutableArray<NSString *> *)chunks seen:(NSMutableSet<NSString *> *)seen {
+    if (![raw isKindOfClass:[NSString class]]) return;
+    NSString *t = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (t.length < 4) return;
+    if ([t isEqualToString:@"VS"] || [t hasSuffix:@"%"]) return;
+    if ([seen containsObject:t]) return;
+    [seen addObject:t];
+    [chunks addObject:t];
 }
 
 - (void)flushCacheAndRefreshUI:(void (^)(void))done {
@@ -194,47 +231,52 @@
     }];
 }
 
-- (void)extractVisibleTextWithCompletion:(void (^)(NSString * _Nullable text))completion {
+- (void)extractVisibleTextWithCompletion:(void (^)(NSString * _Nullable text, NSString *debugInfo))completion {
     UIWindowScene *ws = [self activeWindowScene];
-    if (!ws) { completion(nil); return; }
+    if (!ws) { completion(nil, @"No active windowScene"); return; }
 
     NSMutableArray<WKWebView *> *webViews = [NSMutableArray array];
-    for (UIWindow *w in ws.windows.reverseObjectEnumerator) {
-        if (w == self.overlayWindow || w.hidden) continue;
-        [self findWebViewsInView:w out:webViews];
-    }
-    for (WKWebView *wv in webViews.reverseObjectEnumerator) {
-        if (!wv.hidden && wv.alpha > 0.01 && wv.bounds.size.height > 100) {
-            [wv evaluateJavaScript:@"document.body ? document.body.innerText : ''" completionHandler:^(id result, NSError *error) {
-                if ([result isKindOfClass:[NSString class]] && ((NSString *)result).length > 30) {
-                    completion((NSString *)result);
-                } else {
-                    completion([self fallbackTextViewTextInScene:ws]);
-                }
-            }];
-            return;
-        }
-    }
-    completion([self fallbackTextViewTextInScene:ws]);
-}
+    NSMutableArray<NSString *> *nativeChunks = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    NSMutableDictionary<NSString *, NSNumber *> *stats = [NSMutableDictionary dictionary];
 
-- (NSString *)fallbackTextViewTextInScene:(UIWindowScene *)ws {
-    NSMutableArray<UITextView *> *tvs = [NSMutableArray array];
     for (UIWindow *w in ws.windows) {
         if (w == self.overlayWindow || w.hidden) continue;
-        [self findTextViewsInView:w out:tvs];
+        [self collectTextFromView:w webViews:webViews chunks:nativeChunks seen:seen stats:stats];
     }
-    NSString *best = @"";
-    for (UITextView *tv in tvs) {
-        if (tv.text.length > best.length) best = tv.text;
+
+    NSString *nativeJoined = [nativeChunks componentsJoinedByString:@"\n"];
+    NSString *dbg = [NSString stringWithFormat:@"WV=%@ TV=%@ LBL=%@ ACC=%@ len=%lu",
+                     stats[@"wv"] ?: @0, stats[@"tv"] ?: @0, stats[@"lbl"] ?: @0, stats[@"acc"] ?: @0,
+                     (unsigned long)nativeJoined.length];
+
+    if (webViews.count > 0) {
+        __block NSUInteger remaining = webViews.count;
+        __block NSString *bestWebText = @"";
+        for (WKWebView *wv in webViews.reverseObjectEnumerator) {
+            [wv evaluateJavaScript:@"(document.body ? (document.body.innerText || document.body.textContent) : '') || (document.documentElement ? document.documentElement.textContent : '')"
+                 completionHandler:^(id result, NSError *error) {
+                if ([result isKindOfClass:[NSString class]]) {
+                    NSString *s = [(NSString *)result stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                    if (s.length > bestWebText.length) bestWebText = s;
+                }
+                remaining--;
+                if (remaining == 0) {
+                    NSString *finalText = bestWebText.length > 20 ? bestWebText : (nativeJoined.length > 10 ? nativeJoined : nil);
+                    completion(finalText, [NSString stringWithFormat:@"%@ webLen=%lu", dbg, (unsigned long)bestWebText.length]);
+                }
+            }];
+        }
+        return;
     }
-    return best.length > 0 ? best : nil;
+
+    completion(nativeJoined.length > 10 ? nativeJoined : nil, dbg);
 }
 
-- (void)startTTSWithText:(NSString *)rawText {
+- (void)startTTSWithText:(NSString *)rawText debugInfo:(NSString *)debugInfo {
     NSString *cleaned = [rawText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (cleaned.length == 0) {
-        [self showToast:@"Không tìm thấy nội dung chữ trên màn hình."];
+        [self showToast:[NSString stringWithFormat:@"Không tìm thấy nội dung chữ trên màn hình.\n(%@)", debugInfo ?: @""]];
         return;
     }
 
@@ -298,7 +340,7 @@
     if (!presenter) return;
 
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"VietSource Tools"
-                                                                   message:@"Đã tự động chặn cache GitHub Pages (kéo Refresh là nhận update ngay)"
+                                                                   message:@"TTS đọc truyện chữ & Tiện ích nhanh"
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
 
     if (self.synthesizer.isSpeaking) {
@@ -313,9 +355,9 @@
         }]];
     } else {
         [sheet addAction:[UIAlertAction actionWithTitle:@"🔊 Đọc truyện chữ (TTS vi-VN)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-            [self extractVisibleTextWithCompletion:^(NSString *text) {
+            [self extractVisibleTextWithCompletion:^(NSString *text, NSString *debugInfo) {
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    [self startTTSWithText:text];
+                    [self startTTSWithText:text debugInfo:debugInfo];
                 });
             }];
         }]];
