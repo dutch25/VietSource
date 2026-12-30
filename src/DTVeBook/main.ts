@@ -32,22 +32,41 @@ function toLocalPath(raw: string | undefined): string {
 }
 
 async function fetchHtml(url: string, referer = BASE + '/'): Promise<string> {
+    const ua = await Application.getDefaultUserAgent();
+    const storedCookies = cookieStorageInterceptor.cookiesForUrl(url);
+    const cookieHeader = storedCookies.length
+        ? storedCookies.map(c => `${c.name}=${c.value}`).join('; ')
+        : undefined;
     const req = {
         url,
         method: 'GET' as const,
         headers: {
             Referer: referer,
-            'User-Agent': await Application.getDefaultUserAgent(),
+            'User-Agent': ua,
+            ...(cookieHeader ? { Cookie: cookieHeader } : {}),
         },
     };
     const [res, data] = await Application.scheduleRequest(req);
-    if (res.status === 403 || res.status === 503) {
-        throw new CloudflareError({ url: BASE + '/', method: 'GET', headers: { Referer: BASE + '/' } });
+    const html = Application.arrayBufferToUTF8String(data);
+    if (
+        res.status === 403
+        || res.status === 503
+        || html.includes('cf-challenge')
+        || html.includes('Just a moment...')
+    ) {
+        throw new CloudflareError({
+            url: BASE + '/',
+            method: 'GET',
+            headers: {
+                Referer: BASE + '/',
+                'User-Agent': ua,
+            },
+        });
     }
     if (res.status < 200 || res.status >= 300) {
         throw new Error(`DTVeBook: HTTP ${res.status}`);
     }
-    return Application.arrayBufferToUTF8String(data);
+    return html;
 }
 
 function parseCards($: cheerio.CheerioAPI, rootSelector: any): SearchResultItem[] {

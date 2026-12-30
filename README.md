@@ -64,6 +64,7 @@
 | **ZetTruyen** | [zettruyen4.com](https://www.zettruyen4.com/) | Safe | Đọc Manhwa online chất lượng cao, hỗ trợ tự đổi domain. |
 | **TruyenGG** | [truyenggvn.com](https://truyenggvn.com/) | Safe | Kho Manhwa, Manhua, Manga chất lượng cao, tìm kiếm Ajax tức thì, hỗ trợ tự đổi domain. |
 | **GocTruyenTranh** | [goctruyentranhvui30.com](https://goctruyentranhvui30.com/) | Safe | Đọc truyện mượt mà, hỗ trợ tìm kiếm theo thể loại. |
+| **TruyenTuoiTho** | [truyentuoitho.com](https://truyentuoitho.com) | Safe | Kho truyện tranh gắn liền tuổi thơ (Doraemon, Ninja Loạn Thị, Conan, Thần Đồng Đất Việt,...), hỗ trợ Cloudflare. |
 | **BatCave** | [batcave.biz](https://batcave.biz/) | Safe | Western Comics (Marvel, DC, Indie) tiếng Anh, hỗ trợ tự đổi domain &amp; Cloudflare bypass. |
 | **BaoTangTruyen** | [baotangtruyen.vip](https://www.baotangtruyen.vip/) | Mature | Kho Manga, Manhwa, Manhua, Comic, hỗ trợ tự đổi domain. |
 | **Doctruyen3Q** | doctruyen3q | Mature | Nguồn truyện tranh tổng hợp. |
@@ -78,7 +79,6 @@
 | **VinaHentai** | [vinahentai.best](https://vinahentai.best) | 🔞 Adult | Truyện HOT, Hentai mới, bộ sưu tập, cosplay và lọc theo tác giả. |
 | **MiMi** | [mimihentai.moe](https://mimihentai.moe) | 🔞 Adult | Truyện dịch gắn thẻ 18+, các album chọn lọc, chất lượng ảnh sắc nét. |
 | **KuroNeko** | [mimihentai.net](https://mimihentai.net) | 🔞 Adult | Nguồn truyện tranh 18+ từ Kuro Neko. |
-| **TruyenTuoiTho** | [truyentuoitho.com](https://truyentuoitho.com) | 🔞 Adult | Kho truyện tranh gắn liền tuổi thơ &amp; mục 18+, hỗ trợ Cloudflare. |
 | **Tranh18** | [tranh18.cc](https://tranh18.cc/) | 🔞 Adult | Manhwa 18+ tiếng Việt, phân loại tag chi tiết, hỗ trợ tự đổi domain. |
 | **HentaiVN** | [hentaivnx.com](https://www.hentaivnx.com/) | 🔞 Adult | Manga, Doujinshi &amp; Manhwa 18+, hỗ trợ tự đổi domain. |
 | **VietManhwa** | [vietmanhwa.org](https://vietmanhwa.org/) | 🔞 Adult | Manhwa 18+ Vietsub không quảng cáo, hỗ trợ tự đổi domain. |

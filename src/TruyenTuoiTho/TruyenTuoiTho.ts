@@ -21,18 +21,16 @@ const BASE_URL = 'https://truyentuoitho.com'
 const PROXY_URL = 'https://nhentai-club-proxy.dutch25.workers.dev'
 
 export const TruyenTuoiThoInfo: SourceInfo = {
-    version: '1.1.16',
+    version: '1.1.17',
     name: 'TruyenTuoiTho',
     icon: 'icon.png',
     author: 'Dutch25',
     authorWebsite: 'https://github.com/Dutch25',
     description: 'Extension for truyentuoitho.com (Madara Theme with Proxy Support)',
-    contentRating: ContentRating.ADULT,
+    contentRating: ContentRating.EVERYONE,
     websiteBaseURL: BASE_URL,
     sourceTags: [
         { text: "Vietnamese", type: BadgeColor.BLUE },
-        { text: 'Adult', type: BadgeColor.RED },
-        { text: '18+', type: BadgeColor.YELLOW },
     ],
     intents:
         SourceIntents.MANGA_CHAPTERS |
