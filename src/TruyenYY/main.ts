@@ -80,9 +80,27 @@ function hasNext(root: Node, href: string): boolean {
     }
     return false;
 }
+function findRealCover(root: Node): string {
+    const stack = [root];
+    while (stack.length) {
+        const node = stack.pop()!;
+        if (node.tagName === 'img') {
+            const alt = node.attrs?.find(a => a.name === 'alt')?.value ?? '';
+            const src = node.attrs?.find(a => a.name === 'src')?.value ?? '';
+            if (/^Bìa truyện /i.test(alt) && src) {
+                const full = src.startsWith('/') ? 'https://truyenyy.online' + src : src;
+                return coverUrl(full);
+            }
+        }
+        const children = node.childNodes ?? [];
+        for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    }
+    return '';
+}
+
 class TruyenYYExtension extends NovelSource {
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return [{ id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.featured },
+        return [{ id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.simpleCarousel },
             ...lists.map((s, i) => ({ id: String(i), title: s.title, type: DiscoverSectionType.simpleCarousel }))];
     }
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
@@ -90,7 +108,7 @@ class TruyenYYExtension extends NovelSource {
             const books = await Promise.all(adaptations.map(async ([path, title]) => {
                 try {
                     const detail = await this.getMangaDetails(path);
-                    return { type: 'featuredCarouselItem' as const, mangaId: path, title,
+                    return { type: 'simpleCarouselItem' as const, mangaId: path, title,
                         imageUrl: coverUrl(detail.mangaInfo.thumbnailUrl) };
                 } catch { return undefined; }
             }));
@@ -113,7 +131,15 @@ class TruyenYYExtension extends NovelSource {
     }
     async getMangaDetails(id: string): Promise<SourceManga> {
         const result = await super.getMangaDetails(id);
-        return { ...result, mangaInfo: { ...result.mangaInfo, thumbnailUrl: coverUrl(result.mangaInfo.thumbnailUrl) } };
+        let thumbnailUrl = coverUrl(result.mangaInfo.thumbnailUrl);
+        try {
+            const root = await this.page(id);
+            const real = findRealCover(root);
+            if (real) thumbnailUrl = real;
+        } catch {
+            // keep fallback thumbnailUrl
+        }
+        return { ...result, mangaInfo: { ...result.mangaInfo, thumbnailUrl } };
     }
     async getViewMoreItems(id: string, metadata: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         const section = (await this.getDiscoverSections()).find(s => s.id === id);
