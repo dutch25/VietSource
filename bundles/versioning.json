@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T08:33:43.352Z",
+  "buildTime": "2026-12-30T08:42:00.941Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -872,7 +872,7 @@
       "id": "VietManhwa"
     },
     {
-      "version": "1.1.39",
+      "version": "1.1.40",
       "name": "VinaHentai",
       "icon": "icon.png",
       "description": "Extension for VinaHentai",
