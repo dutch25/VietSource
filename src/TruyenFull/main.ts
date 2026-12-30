@@ -96,22 +96,36 @@ async function sleepSec(sec: number): Promise<void> {
     }
     if (typeof setTimeout === 'function') return new Promise(r => setTimeout(r, sec * 1000));
 }
+const pageCache = new Map<string, { ts: number; node: Node }>();
+const chaptersCache = new Map<string, { ts: number; items: Chapter[] }>();
+
 async function page(path: string): Promise<Node> {
-    for (let attempt = 0; ; attempt++) {
-        let result: [{ status: number }, ArrayBuffer];
+    const cached = pageCache.get(path);
+    if (cached && Date.now() - cached.ts < 120000) return cached.node;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        let result: [{ status: number; headers?: Record<string, string> }, ArrayBuffer];
         try {
             result = await Application.scheduleRequest({
                 url: BASE + path, method: 'GET', headers: { Referer: BASE + '/' },
             });
         } catch (error) {
-            if (attempt >= 1) throw error;
-            await sleepSec(1);
+            if (attempt >= 2) throw error;
+            await sleepSec(1.5 * (attempt + 1));
             continue;
         }
         const [response, data] = result;
+        if (response.status === 429 || response.status === 503) {
+            const ra = Number(response.headers?.['retry-after'] ?? response.headers?.['Retry-After']);
+            const waitSec = !isNaN(ra) && ra > 0 && ra <= 15 ? ra : 2.0 * (attempt + 1);
+            await sleepSec(waitSec);
+            continue;
+        }
         if (response.status < 200 || response.status >= 300) throw new Error('TruyenFull: HTTP ' + response.status);
-        return parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
+        const node = parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
+        pageCache.set(path, { ts: Date.now(), node });
+        return node;
     }
+    throw new Error('TruyenFull: Request failed');
 }
 function cards(root: Node): SearchResultItem[] {
     const result = new Map<string, SearchResultItem>();
@@ -269,32 +283,58 @@ class TruyenFullExtension {
     async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
         const path = local(sourceManga.mangaId);
         if (!storyPath(path)) throw new Error('Invalid TruyenFull story URL');
+        const cached = chaptersCache.get(path);
+        if (cached && Date.now() - cached.ts < 180000) return cached.items;
+
         const chapters = new Map<string, Chapter>();
-        for (let pageNumber = 1; ; pageNumber++) {
-            const root = await page(path + (pageNumber > 1 ? 'trang-' + pageNumber + '/' : ''));
+        const firstRoot = await page(path);
+        let maxPage = 1;
+        for (const a of find(firstRoot, n => n.tagName === 'a')) {
+            const href = attr(a, 'href').replace(/^https?:\/\/truyenfull\.live/i, '').split(/[?#]/)[0];
+            const m = href.match(/\/trang-(\d+)\/?$/i);
+            if (m) maxPage = Math.max(maxPage, Number(m[1]));
+        }
+
+        const collectFrom = (root: Node): number => {
             const list = find(root, n => attr(n, 'class').split(/\s+/).includes('list-chapter'))[0];
-            if (!list) throw new Error('Không tìm thấy danh sách chương');
-            const before = chapters.size;
+            if (!list) return 0;
+            let maxChap = 0;
             for (const a of find(list, n => n.tagName === 'a')) {
                 const id = local(attr(a, 'href'));
-                if (!id.startsWith(path + 'chuong-') || chapters.has(id)) continue;
-                const title = text(a).trim();
-                const number = id.match(/\/chuong-(\d+)/)?.[1];
-                if (!number) continue;
-                chapters.set(id, { chapterId: id, sourceManga, title, chapNum: Number(number), langCode: 'vi' });
+                if (!id.startsWith(path + 'chuong-')) continue;
+                const num = Number(id.match(/\/chuong-(\d+)/)?.[1] ?? 0);
+                if (num > maxChap) maxChap = num;
+                if (!chapters.has(id)) {
+                    chapters.set(id, { chapterId: id, sourceManga, title: text(a).trim(), chapNum: num, langCode: 'vi' });
+                }
             }
-            if (chapters.size === before) throw new Error('Không tải đủ mục lục, trang ' + pageNumber);
-            const nextPath = path + 'trang-' + (pageNumber + 1) + '/';
-            const next = find(root, n => {
-                if (n.tagName !== 'a') return false;
-                const href = attr(n, 'href').replace(/^https?:\/\/truyenfull\.live/i, '').split(/[?#]/)[0];
-                return href.replace(/\/?$/, '/') === nextPath;
-            }).length > 0;
-            if (!next) break;
-            await sleepSec(0.3);
+            return maxChap;
+        };
+
+        const firstMax = collectFrom(firstRoot);
+        if (maxPage > 3 && firstMax > 0) {
+            const lastRoot = await page(path + 'trang-' + maxPage + '/');
+            const lastMax = collectFrom(lastRoot);
+            const total = Math.max(firstMax, lastMax);
+            for (let n = 1; n <= total; n++) {
+                const id = path + 'chuong-' + n + '/';
+                if (!chapters.has(id)) {
+                    chapters.set(id, { chapterId: id, sourceManga, title: 'Chương ' + n, chapNum: n, langCode: 'vi' });
+                }
+            }
+        } else {
+            for (let pageNumber = 2; pageNumber <= maxPage; pageNumber++) {
+                const root = await page(path + 'trang-' + pageNumber + '/');
+                const before = chapters.size;
+                collectFrom(root);
+                if (chapters.size === before) break;
+                if (pageNumber < maxPage) await sleepSec(0.15);
+            }
         }
         if (!chapters.size) throw new Error('Không tìm thấy danh sách chương');
-        return Array.from(chapters.values()).sort((a, b) => b.chapNum - a.chapNum);
+        const result = Array.from(chapters.values()).sort((a, b) => b.chapNum - a.chapNum);
+        chaptersCache.set(path, { ts: Date.now(), items: result });
+        return result;
     }
     async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
         const path = local(chapter.chapterId);
