@@ -7,13 +7,27 @@ const isWin = process.platform === 'win32';
 const binName = isWin ? 'paperback-cli.cmd' : 'paperback-cli';
 const binPath = path.join(cwd, 'node_modules', '.bin', binName);
 
+const bundlesDir = path.join(cwd, 'bundles');
+const backup08Dir = path.join(cwd, '.tmp-bundles-0.8');
+const bundles08Dir = path.join(bundlesDir, '0.8');
+
+if (fs.existsSync(bundles08Dir)) {
+    fs.rmSync(backup08Dir, { recursive: true, force: true });
+    fs.cpSync(bundles08Dir, backup08Dir, { recursive: true });
+}
+
 const res = spawnSync(binPath, ['bundle', ...process.argv.slice(2)], {
     cwd,
     stdio: 'inherit',
     shell: isWin,
 });
 
-const bundlesDir = path.join(cwd, 'bundles');
+if (fs.existsSync(backup08Dir)) {
+    fs.rmSync(bundles08Dir, { recursive: true, force: true });
+    fs.cpSync(backup08Dir, bundles08Dir, { recursive: true });
+    fs.rmSync(backup08Dir, { recursive: true, force: true });
+}
+
 const versioningPath = path.join(bundlesDir, 'versioning.json');
 const indexHtmlPath = path.join(bundlesDir, 'index.html');
 
