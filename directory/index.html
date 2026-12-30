@@ -354,10 +354,16 @@
                     ? ' · Mạng bạn: Bị chặn/Timeout'
                     : '';
 
+              let host = '';
+              try { if (targetUrl) host = new URL(targetUrl).hostname; } catch {}
+              const iconSrc = host
+                ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`
+                : `../${esc(s.id)}/static/icon.png`;
+
               return `
                 <div class="row">
                   <div class="name-col">
-                    <img class="icon" src="../0.9/stable/${esc(s.id)}/icon.png" alt="" onerror="this.style.visibility='hidden'" />
+                    <img class="icon" loading="lazy" src="${iconSrc}" alt="" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='../${esc(s.id)}/static/icon.png';}else{this.style.display='none';}" />
                     <div class="name-wrap">
                       <div class="name">${esc(s.name)} <span style="font-weight:400;color:var(--muted);font-size:11px;">v${esc(s.version)}</span></div>
                       <div class="meta">${esc((s.language || 'vi').toUpperCase())} · ${esc(s.note)}${esc(ping)}${esc(liveText)}</div>
