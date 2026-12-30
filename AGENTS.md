@@ -1,5 +1,14 @@
 # AGENTS.md
 
+## Mandatory Source Rules (MUST FOLLOW)
+
+Before creating, editing, or pushing ANY Paperback source, you MUST read and strictly follow `SOURCE_RULES.md` (`d:\code\paperback\dutch-extension\SOURCE_RULES.md`):
+- Complete metadata (`pbconfig.ts` / `SourceInfo`: `version`, `contentRating`, `capabilities`, `badges`, `static/icon.png` PNG).
+- Clean parsing: clean `title` (no URL slugs), clean `synopsis` (strip `<script>`, `<style>`, social share text), valid `thumbnailUrl` / `imageUrl` (handle lazy-load + Referer/Cloudflare).
+- Complete `DiscoverSection` + `subtitle` + `getViewMoreItems` pagination + `SearchResultProviding` (`query.filters ?? []` safe).
+- Complete `ChapterProviding` (load full chapters, accurate `chapNum`, non-empty `title` for History).
+- Every source MUST pass the A–Z test cases in `SOURCE_RULES.md` (bundle, polyfill exports, live homepage/search/details/chapters/reader) BEFORE pushing.
+
 ## Project Overview
 
 This is a **Paperback** iOS extension supporting **Vietnamese manga sources**:

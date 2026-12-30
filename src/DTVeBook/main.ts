@@ -3,6 +3,7 @@ import {
     ContentRating,
     CookieStorageInterceptor,
     DiscoverSectionType,
+    PaperbackInterceptor,
     type Chapter,
     type ChapterDetails,
     type Cookie,
@@ -10,6 +11,7 @@ import {
     type DiscoverSectionItem,
     type PagedResults,
     type Request,
+    type Response,
     type SearchQuery,
     type SearchResultItem,
     type SourceManga,
@@ -141,6 +143,50 @@ async function resolveMediaFireDirectUrl(mfUrl: string): Promise<string> {
     return match[1];
 }
 
+async function resolveGoogleDriveDownload(gdUrl: string): Promise<ArrayBuffer> {
+    const idMatch = gdUrl.match(/[?&]id=([^&]+)/i) || gdUrl.match(/\/file\/d\/([^/?#]+)/i);
+    if (!idMatch?.[1]) {
+        throw new Error('Link Google Drive không hợp lệ');
+    }
+    const fileId = idMatch[1];
+    const ucUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+    const [res, data] = await Application.scheduleRequest({
+        url: ucUrl,
+        method: 'GET',
+        headers: { Accept: 'application/epub+zip,*/*' },
+    });
+    if (res.status < 200 || res.status >= 300) {
+        throw new Error(`Google Drive: HTTP ${res.status}`);
+    }
+    const bytes = new Uint8Array(data);
+    if (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b) {
+        return data;
+    }
+
+    const html = Application.arrayBufferToUTF8String(data);
+    const $ = cheerio.load(html);
+    const form = $('form#download-form');
+    const action = form.attr('action');
+    if (action) {
+        const params: string[] = [];
+        form.find('input[type="hidden"][name]').each((_, el) => {
+            const name = $(el).attr('name');
+            const val = $(el).attr('value') ?? '';
+            if (name) params.push(`${encodeURIComponent(name)}=${encodeURIComponent(val)}`);
+        });
+        const confirmUrl = params.length ? `${action}?${params.join('&')}` : action;
+        const [res2, data2] = await Application.scheduleRequest({
+            url: confirmUrl,
+            method: 'GET',
+            headers: { Accept: 'application/epub+zip,*/*' },
+        });
+        if (res2.status >= 200 && res2.status < 300 && data2.byteLength >= 200) {
+            return data2;
+        }
+    }
+    throw new Error('Không tải được file EPUB từ Google Drive');
+}
+
 async function loadEpubForBook(bookPath: string): Promise<EpubChapter[]> {
     const cached = epubCache.get(bookPath);
     if (cached) return cached;
@@ -149,32 +195,55 @@ async function loadEpubForBook(bookPath: string): Promise<EpubChapter[]> {
     const $ = cheerio.load(html);
 
     let mfUrl = '';
+    let gdUrl = '';
     let fallbackUrl = '';
-    $('#download table tr').each((_, tr) => {
+
+    const inspectLink = (href: string | undefined) => {
+        const clean = href?.trim() ?? '';
+        if (!clean || clean.startsWith('#')) return;
+        if (/\.epub(?:\?|$)/i.test(clean) && !fallbackUrl) fallbackUrl = clean;
+        else if (/mediafire\.com/i.test(clean) && !mfUrl) mfUrl = clean;
+        else if (/drive\.google\.com/i.test(clean) && !gdUrl) gdUrl = clean;
+    };
+
+    $('[id="download"] table tr').each((_, tr) => {
         const rowText = $(tr).find('strong').text();
-        if (!/epub/i.test(rowText)) return;
+        const isEpubRow = /epub/i.test(rowText);
         $(tr).find('a[href]').each((__, a) => {
-            const href = $(a).attr('href')?.trim() ?? '';
-            if (/mediafire\.com/i.test(href) && !mfUrl) mfUrl = href;
-            else if (/\.epub(?:\?|$)/i.test(href) && !fallbackUrl) fallbackUrl = href;
+            const aText = $(a).text();
+            if (isEpubRow || /epub/i.test(aText)) {
+                inspectLink($(a).attr('href'));
+            }
         });
     });
 
-    const directUrl = mfUrl ? await resolveMediaFireDirectUrl(mfUrl) : fallbackUrl;
-    if (!directUrl) {
+    if (!mfUrl && !gdUrl && !fallbackUrl) {
+        $('[id="download"] a[href]').each((_, a) => {
+            if (/epub/i.test($(a).text())) {
+                inspectLink($(a).attr('href'));
+            }
+        });
+    }
+
+    let epubBuffer: ArrayBuffer;
+    if (fallbackUrl || mfUrl) {
+        const directUrl = fallbackUrl || await resolveMediaFireDirectUrl(mfUrl);
+        const [res, data] = await Application.scheduleRequest({
+            url: directUrl,
+            method: 'GET',
+            headers: { Accept: 'application/epub+zip,*/*' },
+        });
+        if (res.status < 200 || res.status >= 300 || data.byteLength < 200) {
+            throw new Error(`Tải EPUB thất bại: HTTP ${res.status}`);
+        }
+        epubBuffer = data;
+    } else if (gdUrl) {
+        epubBuffer = await resolveGoogleDriveDownload(gdUrl);
+    } else {
         throw new Error('Sách này chưa có link EPUB tải trực tiếp');
     }
 
-    const [res, data] = await Application.scheduleRequest({
-        url: directUrl,
-        method: 'GET',
-        headers: { Accept: 'application/epub+zip,*/*' },
-    });
-    if (res.status < 200 || res.status >= 300 || data.byteLength < 200) {
-        throw new Error(`Tải EPUB thất bại: HTTP ${res.status}`);
-    }
-
-    const chapters = parseEpub(new Uint8Array(data));
+    const chapters = parseEpub(new Uint8Array(epubBuffer));
     if (chapters.length === 0) {
         throw new Error('Không tách được chương nào từ file EPUB');
     }
@@ -183,10 +252,48 @@ async function loadEpubForBook(bookPath: string): Promise<EpubChapter[]> {
 }
 
 const cookieStorageInterceptor = new CookieStorageInterceptor({ storage: 'stateManager' });
+let cachedUserAgent = '';
+
+class DTVRequestInterceptor extends PaperbackInterceptor {
+    constructor() {
+        super('dtv_request_interceptor');
+    }
+
+    async interceptRequest(request: Request): Promise<Request> {
+        if (!/dtv-ebook\.com\.vn/i.test(request.url)) {
+            return request;
+        }
+        await cookieStorageInterceptor.interceptRequest(request);
+        const storedCookies = cookieStorageInterceptor.cookiesForUrl(request.url);
+        const cookieHeader = storedCookies.length
+            ? storedCookies.map(c => `${c.name}=${c.value}`).join('; ')
+            : undefined;
+        if (!cachedUserAgent) {
+            cachedUserAgent = await Application.getDefaultUserAgent();
+        }
+        request.headers = {
+            Referer: BASE + '/',
+            'User-Agent': cachedUserAgent,
+            ...(request.headers ?? {}),
+            ...(cookieHeader && !request.headers?.Cookie && !request.headers?.cookie ? { Cookie: cookieHeader } : {}),
+        };
+        return request;
+    }
+
+    async interceptResponse(request: Request, response: Response, data: ArrayBuffer): Promise<ArrayBuffer> {
+        if (/dtv-ebook\.com\.vn/i.test(request.url)) {
+            return cookieStorageInterceptor.interceptResponse(request, response, data);
+        }
+        return data;
+    }
+}
+
+const dtvRequestInterceptor = new DTVRequestInterceptor();
 
 class DTVeBookExtension {
     async initialise(): Promise<void> {
-        cookieStorageInterceptor.registerInterceptor();
+        cachedUserAgent = await Application.getDefaultUserAgent();
+        dtvRequestInterceptor.registerInterceptor();
     }
 
     async saveCloudflareBypassCookies(cookies: Cookie[]): Promise<void> {
@@ -289,13 +396,17 @@ class DTVeBookExtension {
         const title = $('table.tblChiTietDiDong h2.ten_san_pham').first().text().trim()
             || $('h1').first().text().trim()
             || bookPath;
-        const rawImg = $('.mautrang .large-9 img.hinhdaidien').first().attr('src')
+        const rawImg = $('img.hinhdaidien').first().attr('src')
             || $('meta[property="og:image"]').attr('content')
             || '';
         const thumbnailUrl = novelImageUrl(rawImg, BASE, 'DTVeBook');
         const author = $('table.tblChiTietDiDong a[href*="type=tacgia"]').map((_, a) => $(a).text().trim()).get().join(', ')
             || 'Đang cập nhật';
-        const synopsis = $('div.tabs-content > div#chitiet').text().replace(/\s+/g, ' ').trim();
+        const synopsisEl = $('div.tabs-content > div#chitiet').first().clone();
+        synopsisEl.find('script, style, noscript, iframe, meta, title, link, .clearfix, .twitter-share-button, .fb-like, section#download, section#format, section#faq, section.related-links').remove();
+        const synopsis = synopsisEl.text().replace(/\s+/g, ' ').trim()
+            || $('meta[name="description"]').attr('content')?.trim()
+            || '';
 
         return {
             mangaId: bookPath,
