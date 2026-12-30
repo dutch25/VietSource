@@ -425,8 +425,16 @@ class DTVeBookExtension {
         const author = $('table.tblChiTietDiDong a[href*="type=tacgia"]').map((_, a) => $(a).text().trim()).get().join(', ')
             || 'Đang cập nhật';
         const synopsisEl = $('div.tabs-content > div#chitiet').first().clone();
-        synopsisEl.find('script, style, noscript, iframe, meta, title, link, .clearfix, .twitter-share-button, .fb-like, section#download, section#format, section#faq, section.related-links').remove();
-        const synopsis = synopsisEl.text().replace(/\s+/g, ' ').trim()
+        synopsisEl.find('script, style, noscript, iframe, meta, title, link, aside, .sidebar, .toc, .info-box, .tag-container, .clearfix, .twitter-share-button, .fb-like, section#download, section#format, section#faq, section.related-links').remove();
+        const introSections = synopsisEl.find('section#intro, section#detail');
+        const targetEl = introSections.length > 0 ? introSections : synopsisEl;
+        targetEl.find('br').replaceWith('\n');
+        targetEl.find('p, h2, h3, li').each((_, el) => { $(el).append('\n'); });
+        const synopsis = targetEl.text()
+            .replace(/[ \t]+/g, ' ')
+            .replace(/\n[ \t]+/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim()
             || $('meta[name="description"]').attr('content')?.trim()
             || '';
 
