@@ -4,7 +4,8 @@
 #import <AVFoundation/AVFoundation.h>
 
 @interface VSOverlayWindow : UIWindow
-@property (nonatomic, weak) UIView *interactiveView;
+@property (nonatomic, weak) UIView *floatingBtn;
+@property (nonatomic, weak) UIView *miniPlayer;
 @end
 
 @implementation VSOverlayWindow
@@ -13,21 +14,44 @@
     if (self.rootViewController.presentedViewController != nil) {
         return hit;
     }
-    if (self.interactiveView && !self.interactiveView.hidden && [hit isDescendantOfView:self.interactiveView]) {
+    if (self.miniPlayer && !self.miniPlayer.hidden && [hit isDescendantOfView:self.miniPlayer]) {
+        return hit;
+    }
+    if (self.floatingBtn && !self.floatingBtn.hidden && [hit isDescendantOfView:self.floatingBtn]) {
         return hit;
     }
     return nil;
 }
 @end
 
-@interface VSToolsManager : NSObject <AVSpeechSynthesizerDelegate>
+@interface VSToolsManager : NSObject <AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate>
 @property (nonatomic, strong) VSOverlayWindow *overlayWindow;
 @property (nonatomic, strong) UIButton *floatingBtn;
+
+// Mini Player UI
+@property (nonatomic, strong) UIView *miniPlayer;
+@property (nonatomic, strong) UIView *statusDot;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UILabel *snippetLabel;
+@property (nonatomic, strong) UIButton *playPauseBtn;
+@property (nonatomic, strong) UIButton *speedBtn;
+@property (nonatomic, strong) UIButton *engineBtn;
+@property (nonatomic, strong) UISlider *volumeSlider;
+
+// TTS Engines
 @property (nonatomic, strong) AVSpeechSynthesizer *synthesizer;
-@property (nonatomic, assign) float speechRate;
+@property (nonatomic, strong) AVAudioPlayer *audioPlayer;
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSData *> *audioCache;
 @property (nonatomic, strong) NSMutableArray<NSString *> *chunks;
-@property (nonatomic, assign) NSUInteger currentChunk;
+@property (nonatomic, assign) NSInteger currentChunk;
+@property (nonatomic, assign) BOOL useOnlineTTS;
+@property (nonatomic, assign) BOOL isPlaying;
+@property (nonatomic, assign) BOOL isPaused;
+@property (nonatomic, assign) float speedMultiplier; // 1.0, 1.25, 1.5
+@property (nonatomic, assign) float ttsVolume;       // 0.0 .. 1.0
+@property (nonatomic, assign) NSUInteger sessionToken;
 @property (nonatomic, assign) BOOL installed;
+
 + (instancetype)shared;
 - (void)installIfNeeded;
 - (void)bringToFrontIfNeeded;
@@ -40,8 +64,11 @@
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         inst = [[VSToolsManager alloc] init];
-        inst.speechRate = AVSpeechUtteranceDefaultSpeechRate;
+        inst.speedMultiplier = 1.0f;
+        inst.ttsVolume = 1.0f;
+        inst.useOnlineTTS = YES;
         inst.chunks = [NSMutableArray array];
+        inst.audioCache = [NSMutableDictionary dictionary];
     });
     return inst;
 }
@@ -57,18 +84,6 @@
         if ([scene isKindOfClass:[UIWindowScene class]]) {
             return (UIWindowScene *)scene;
         }
-    }
-    return nil;
-}
-
-- (UIWindow *)appContentWindow {
-    UIWindowScene *ws = [self activeWindowScene];
-    if (!ws) return nil;
-    for (UIWindow *w in ws.windows) {
-        if (w != self.overlayWindow && !w.hidden && w.isKeyWindow) return w;
-    }
-    for (UIWindow *w in ws.windows) {
-        if (w != self.overlayWindow && !w.hidden) return w;
     }
     return nil;
 }
@@ -105,15 +120,121 @@
     btn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleTopMargin;
 
     [btn addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
-    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleDrag:)];
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleDragBtn:)];
     [btn addGestureRecognizer:pan];
 
     [rootVC.view addSubview:btn];
-    ov.interactiveView = btn;
+    ov.floatingBtn = btn;
+
+    [self buildMiniPlayerInView:rootVC.view bounds:ov.bounds];
+    ov.miniPlayer = self.miniPlayer;
 
     self.overlayWindow = ov;
     self.floatingBtn = btn;
     [self attachToggleGestureToAppWindows];
+}
+
+- (void)buildMiniPlayerInView:(UIView *)container bounds:(CGRect)bounds {
+    CGFloat w = MIN(324.0, bounds.size.width - 24.0);
+    CGFloat h = 132.0;
+    CGFloat x = (bounds.size.width - w) / 2.0;
+    CGFloat y = bounds.size.height - h - 42.0;
+
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(x, y, w, h)];
+    card.backgroundColor = [[UIColor colorWithRed:0.09 green:0.10 blue:0.13 alpha:1.0] colorWithAlphaComponent:0.94];
+    card.layer.cornerRadius = 16.0;
+    card.layer.borderWidth = 1.0;
+    card.layer.borderColor = [[UIColor whiteColor] colorWithAlphaComponent:0.14].CGColor;
+    card.layer.shadowColor = [UIColor blackColor].CGColor;
+    card.layer.shadowOpacity = 0.45;
+    card.layer.shadowRadius = 12.0;
+    card.layer.shadowOffset = CGSizeMake(0, 4);
+    card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
+    card.hidden = YES;
+
+    UIPanGestureRecognizer *drag = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleDragPlayer:)];
+    [card addGestureRecognizer:drag];
+
+    // Top status bar
+    UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(14, 14, 8, 8)];
+    dot.layer.cornerRadius = 4;
+    dot.backgroundColor = [UIColor systemGreenColor];
+    [card addSubview:dot];
+    self.statusDot = dot;
+
+    UILabel *st = [[UILabel alloc] initWithFrame:CGRectMake(28, 9, w - 66, 18)];
+    st.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+    st.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
+    st.text = @"TTS Sẵn Sàng";
+    [card addSubview:st];
+    self.statusLabel = st;
+
+    UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    closeBtn.frame = CGRectMake(w - 34, 6, 26, 24);
+    [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
+    [closeBtn setTitleColor:[UIColor colorWithWhite:0.7 alpha:1.0] forState:UIControlStateNormal];
+    closeBtn.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold];
+    [closeBtn addTarget:self action:@selector(stopAndHidePlayer) forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:closeBtn];
+
+    // Current reading text indicator
+    UILabel *snip = [[UILabel alloc] initWithFrame:CGRectMake(14, 29, w - 28, 34)];
+    snip.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
+    snip.textColor = [UIColor whiteColor];
+    snip.numberOfLines = 2;
+    snip.lineBreakMode = NSLineBreakByTruncatingTail;
+    snip.text = @"Đang chuẩn bị nội dung...";
+    [card addSubview:snip];
+    self.snippetLabel = snip;
+
+    // Controls row
+    CGFloat ctrlY = 67.0;
+    UIButton *prevBtn = [self makePillButton:@"⏮" frame:CGRectMake(14, ctrlY, 34, 28) action:@selector(prevChunkTapped)];
+    UIButton *playBtn = [self makePillButton:@"⏸" frame:CGRectMake(54, ctrlY, 42, 28) action:@selector(togglePlayPauseTapped)];
+    UIButton *nextBtn = [self makePillButton:@"⏭" frame:CGRectMake(102, ctrlY, 34, 28) action:@selector(nextChunkTapped)];
+    UIButton *spdBtn  = [self makePillButton:@"1.0x" frame:CGRectMake(144, ctrlY, 52, 28) action:@selector(cycleSpeedTapped)];
+    UIButton *engBtn  = [self makePillButton:@"Google" frame:CGRectMake(202, ctrlY, w - 216, 28) action:@selector(toggleEngineTapped)];
+
+    [card addSubview:prevBtn];
+    [card addSubview:playBtn];
+    [card addSubview:nextBtn];
+    [card addSubview:spdBtn];
+    [card addSubview:engBtn];
+
+    self.playPauseBtn = playBtn;
+    self.speedBtn = spdBtn;
+    self.engineBtn = engBtn;
+
+    // Volume bar row
+    UILabel *volIcon = [[UILabel alloc] initWithFrame:CGRectMake(14, 100, 22, 22)];
+    volIcon.text = @"🔊";
+    volIcon.font = [UIFont systemFontOfSize:13];
+    [card addSubview:volIcon];
+
+    UISlider *slider = [[UISlider alloc] initWithFrame:CGRectMake(40, 99, w - 54, 24)];
+    slider.minimumValue = 0.0f;
+    slider.maximumValue = 1.0f;
+    slider.value = self.ttsVolume;
+    slider.minimumTrackTintColor = [UIColor systemRedColor];
+    slider.maximumTrackTintColor = [UIColor colorWithWhite:0.35 alpha:1.0];
+    [slider addTarget:self action:@selector(volumeChanged:) forControlEvents:UIControlEventValueChanged];
+    [card addSubview:slider];
+    self.volumeSlider = slider;
+
+    [container addSubview:card];
+    self.miniPlayer = card;
+}
+
+- (UIButton *)makePillButton:(NSString *)title frame:(CGRect)frame action:(SEL)sel {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+    b.frame = frame;
+    b.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+    b.layer.cornerRadius = 8.0;
+    [b setTitle:title forState:UIControlStateNormal];
+    [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
+    return b;
 }
 
 - (void)attachToggleGestureToAppWindows {
@@ -146,7 +267,7 @@
     [self attachToggleGestureToAppWindows];
 }
 
-- (void)handleDrag:(UIPanGestureRecognizer *)pan {
+- (void)handleDragBtn:(UIPanGestureRecognizer *)pan {
     UIView *superview = self.floatingBtn.superview;
     if (!superview) return;
     CGPoint delta = [pan translationInView:superview];
@@ -157,10 +278,25 @@
     [pan setTranslation:CGPointZero inView:superview];
 }
 
+- (void)handleDragPlayer:(UIPanGestureRecognizer *)pan {
+    UIView *superview = self.miniPlayer.superview;
+    if (!superview) return;
+    CGPoint delta = [pan translationInView:superview];
+    CGPoint center = self.miniPlayer.center;
+    CGFloat hw = self.miniPlayer.bounds.size.width * 0.5;
+    CGFloat hh = self.miniPlayer.bounds.size.height * 0.5;
+    center.x = MIN(MAX(hw + 6, center.x + delta.x), superview.bounds.size.width - hw - 6);
+    center.y = MIN(MAX(hh + 44, center.y + delta.y), superview.bounds.size.height - hh - 20);
+    self.miniPlayer.center = center;
+    [pan setTranslation:CGPointZero inView:superview];
+}
+
 - (void)toggleButton {
     self.floatingBtn.hidden = !self.floatingBtn.hidden;
     [self bringToFrontIfNeeded];
 }
+
+#pragma mark - View Text Extraction
 
 - (void)collectTextFromView:(UIView *)view
                    webViews:(NSMutableArray<WKWebView *> *)webViews
@@ -217,20 +353,6 @@
     [chunks addObject:t];
 }
 
-- (void)flushCacheAndRefreshUI:(void (^)(void))done {
-    [[NSURLCache sharedURLCache] removeAllCachedResponses];
-    NSSet *cacheTypes = [NSSet setWithArray:@[WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeDiskCache]];
-    [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:cacheTypes
-                                               modifiedSince:[NSDate distantPast]
-                                           completionHandler:^{
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidReceiveMemoryWarningNotification
-                                                                object:[UIApplication sharedApplication]];
-            if (done) done();
-        });
-    }];
-}
-
 - (void)extractVisibleTextWithCompletion:(void (^)(NSString * _Nullable text, NSString *debugInfo))completion {
     UIWindowScene *ws = [self activeWindowScene];
     if (!ws) { completion(nil, @"No active windowScene"); return; }
@@ -273,6 +395,38 @@
     completion(nativeJoined.length > 10 ? nativeJoined : nil, dbg);
 }
 
+#pragma mark - Chunking & Dual TTS Playback
+
+- (void)buildChunksFromText:(NSString *)cleaned {
+    [self.chunks removeAllObjects];
+    [self.audioCache removeAllObjects];
+
+    NSArray<NSString *> *lines = [cleaned componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+    for (NSString *rawLine in lines) {
+        NSString *line = [rawLine stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if (line.length == 0) continue;
+
+        if (line.length <= 170) {
+            [self.chunks addObject:line];
+            continue;
+        }
+
+        // Split long paragraphs at sentence/word boundaries <= 170 chars for smooth Google TTS
+        NSArray<NSString *> *words = [line componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        NSMutableString *buf = [NSMutableString string];
+        for (NSString *w in words) {
+            if (w.length == 0) continue;
+            if (buf.length + w.length + 1 > 170 && buf.length > 0) {
+                [self.chunks addObject:[buf copy]];
+                [buf setString:@""];
+            }
+            if (buf.length > 0) [buf appendString:@" "];
+            [buf appendString:w];
+        }
+        if (buf.length > 0) [self.chunks addObject:[buf copy]];
+    }
+}
+
 - (void)startTTSWithText:(NSString *)rawText debugInfo:(NSString *)debugInfo {
     NSString *cleaned = [rawText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (cleaned.length == 0) {
@@ -280,11 +434,9 @@
         return;
     }
 
-    if (!self.synthesizer) {
-        self.synthesizer = [[AVSpeechSynthesizer alloc] init];
-        self.synthesizer.delegate = self;
-    }
-    [self.synthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+    [self stopInternalOnly];
+    [self buildChunksFromText:cleaned];
+    if (self.chunks.count == 0) return;
 
     NSError *audioErr = nil;
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
@@ -293,38 +445,253 @@
                                            error:&audioErr];
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
 
-    [self.chunks removeAllObjects];
-    NSArray<NSString *> *paragraphs = [cleaned componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
-    NSMutableString *buffer = [NSMutableString string];
-    for (NSString *p in paragraphs) {
-        NSString *line = [p stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-        if (line.length == 0) continue;
-        if (buffer.length + line.length > 700 && buffer.length > 0) {
-            [self.chunks addObject:[buffer copy]];
-            [buffer setString:@""];
-        }
-        [buffer appendFormat:@"%@\n", line];
-    }
-    if (buffer.length > 0) [self.chunks addObject:[buffer copy]];
-
+    self.sessionToken++;
     self.currentChunk = 0;
-    [self speakNextChunk];
+    self.isPlaying = YES;
+    self.isPaused = NO;
+    self.miniPlayer.hidden = NO;
+    [self bringToFrontIfNeeded];
+    [self playCurrentChunk];
 }
 
-- (void)speakNextChunk {
-    if (self.currentChunk >= self.chunks.count) return;
-    AVSpeechUtterance *utt = [AVSpeechUtterance speechUtteranceWithString:self.chunks[self.currentChunk]];
-    AVSpeechSynthesisVoice *viVoice = [AVSpeechSynthesisVoice voiceWithLanguage:@"vi-VN"];
-    if (viVoice) utt.voice = viVoice;
-    utt.rate = self.speechRate;
+- (void)updateMiniPlayerUIWithState:(NSString *)stateText dotColor:(UIColor *)dotColor {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *engineName = self.useOnlineTTS ? @"Google TTS" : @"iOS TTS";
+        NSInteger idx = MIN(self.currentChunk + 1, (NSInteger)self.chunks.count);
+        self.statusLabel.text = [NSString stringWithFormat:@"%@ (%ld/%lu) · %@", stateText, (long)idx, (unsigned long)self.chunks.count, engineName];
+        self.statusDot.backgroundColor = dotColor;
+        if (self.currentChunk >= 0 && self.currentChunk < (NSInteger)self.chunks.count) {
+            self.snippetLabel.text = self.chunks[self.currentChunk];
+        }
+        [self.playPauseBtn setTitle:(self.isPaused ? @"▶" : @"⏸") forState:UIControlStateNormal];
+        [self.speedBtn setTitle:[NSString stringWithFormat:@"%.2gx", self.speedMultiplier] forState:UIControlStateNormal];
+        [self.engineBtn setTitle:(self.useOnlineTTS ? @"Google" : @"Offline") forState:UIControlStateNormal];
+    });
+}
+
+- (void)fetchGoogleTTSForIndex:(NSInteger)idx token:(NSUInteger)token completion:(void (^)(NSData * _Nullable mp3))completion {
+    if (idx < 0 || idx >= (NSInteger)self.chunks.count) {
+        if (completion) completion(nil);
+        return;
+    }
+    NSData *cached = self.audioCache[@(idx)];
+    if (cached) {
+        if (completion) completion(cached);
+        return;
+    }
+    NSString *text = self.chunks[idx];
+    NSString *encoded = [text stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+    NSString *urlStr = [NSString stringWithFormat:@"https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=%@", encoded];
+    NSURL *url = [NSURL URLWithString:urlStr];
+    if (!url) { if (completion) completion(nil); return; }
+
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.timeoutInterval = 8.0;
+    [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15" forHTTPHeaderField:@"User-Agent"];
+
+    [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+        if (token != self.sessionToken) return;
+        NSHTTPURLResponse *http = (NSHTTPURLResponse *)resp;
+        if (!err && http.statusCode == 200 && data.length > 500) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self.audioCache[@(idx)] = data;
+                if (completion) completion(data);
+            });
+        } else {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (completion) completion(nil);
+            });
+        }
+    }] resume];
+}
+
+- (void)playCurrentChunk {
+    if (self.currentChunk < 0 || self.currentChunk >= (NSInteger)self.chunks.count) {
+        [self stopInternalOnly];
+        [self updateMiniPlayerUIWithState:@"Đã đọc xong" dotColor:[UIColor systemGrayColor]];
+        return;
+    }
+
+    NSUInteger tok = self.sessionToken;
+    self.isPaused = NO;
+
+    if (self.useOnlineTTS) {
+        [self updateMiniPlayerUIWithState:@"Đang tải" dotColor:[UIColor systemYellowColor]];
+        [self fetchGoogleTTSForIndex:self.currentChunk token:tok completion:^(NSData *mp3) {
+            if (tok != self.sessionToken || self.isPaused) return;
+            if (mp3) {
+                NSError *err = nil;
+                self.audioPlayer = [[AVAudioPlayer alloc] initWithData:mp3 error:&err];
+                if (self.audioPlayer && !err) {
+                    self.audioPlayer.delegate = self;
+                    self.audioPlayer.enableRate = YES;
+                    self.audioPlayer.rate = self.speedMultiplier;
+                    self.audioPlayer.volume = self.ttsVolume;
+                    [self.audioPlayer prepareToPlay];
+                    [self.audioPlayer play];
+                    [self updateMiniPlayerUIWithState:@"Đang đọc" dotColor:[UIColor systemGreenColor]];
+                    // Prefetch next chunk for gapless playback
+                    [self fetchGoogleTTSForIndex:(self.currentChunk + 1) token:tok completion:nil];
+                    return;
+                }
+            }
+            // Fallback to offline iOS TTS if Google TTS unavailable
+            [self speakChunkOffline:self.currentChunk];
+        }];
+    } else {
+        [self speakChunkOffline:self.currentChunk];
+    }
+}
+
+- (AVSpeechSynthesisVoice *)bestVietnameseVoice {
+    NSArray<AVSpeechSynthesisVoice *> *voices = [AVSpeechSynthesisVoice speechVoices];
+    AVSpeechSynthesisVoice *fallback = [AVSpeechSynthesisVoice voiceWithLanguage:@"vi-VN"];
+    for (AVSpeechSynthesisVoice *v in voices) {
+        if ([v.language hasPrefix:@"vi"]) {
+            if (v.quality == AVSpeechSynthesisVoiceQualityEnhanced) return v;
+            if (!fallback) fallback = v;
+        }
+    }
+    return fallback;
+}
+
+- (void)speakChunkOffline:(NSInteger)idx {
+    if (!self.synthesizer) {
+        self.synthesizer = [[AVSpeechSynthesizer alloc] init];
+        self.synthesizer.delegate = self;
+    }
+    [self.synthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+
+    AVSpeechUtterance *utt = [AVSpeechUtterance speechUtteranceWithString:self.chunks[idx]];
+    AVSpeechSynthesisVoice *voice = [self bestVietnameseVoice];
+    if (voice) utt.voice = voice;
+    utt.volume = self.ttsVolume;
+    utt.rate = MIN(MAX(AVSpeechUtteranceDefaultSpeechRate * self.speedMultiplier, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate);
     [self.synthesizer speakUtterance:utt];
+    [self updateMiniPlayerUIWithState:@"Đang đọc (Offline)" dotColor:[UIColor systemGreenColor]];
+}
+
+#pragma mark - Delegates
+
+- (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
+    if (!self.isPlaying || self.isPaused) return;
+    self.currentChunk++;
+    [self playCurrentChunk];
 }
 
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didFinishSpeechUtterance:(AVSpeechUtterance *)utterance {
+    if (!self.isPlaying || self.isPaused) return;
     self.currentChunk++;
-    if (self.currentChunk < self.chunks.count) {
-        [self speakNextChunk];
+    [self playCurrentChunk];
+}
+
+#pragma mark - Mini Player Actions
+
+- (void)togglePlayPauseTapped {
+    if (!self.isPlaying) {
+        [self playCurrentChunk];
+        return;
     }
+    if (self.isPaused) {
+        self.isPaused = NO;
+        if (self.audioPlayer) {
+            [self.audioPlayer play];
+            [self updateMiniPlayerUIWithState:@"Đang đọc" dotColor:[UIColor systemGreenColor]];
+        } else if (self.synthesizer.isPaused) {
+            [self.synthesizer continueSpeaking];
+            [self updateMiniPlayerUIWithState:@"Đang đọc" dotColor:[UIColor systemGreenColor]];
+        } else {
+            [self playCurrentChunk];
+        }
+    } else {
+        self.isPaused = YES;
+        if (self.audioPlayer.isPlaying) [self.audioPlayer pause];
+        if (self.synthesizer.isSpeaking) [self.synthesizer pauseSpeakingAtBoundary:AVSpeechBoundaryWord];
+        [self updateMiniPlayerUIWithState:@"Tạm dừng" dotColor:[UIColor systemOrangeColor]];
+    }
+}
+
+- (void)prevChunkTapped {
+    if (self.chunks.count == 0) return;
+    [self stopAudioOnly];
+    self.isPlaying = YES;
+    self.currentChunk = MAX(0, self.currentChunk - 1);
+    [self playCurrentChunk];
+}
+
+- (void)nextChunkTapped {
+    if (self.chunks.count == 0) return;
+    [self stopAudioOnly];
+    self.isPlaying = YES;
+    self.currentChunk = MIN((NSInteger)self.chunks.count - 1, self.currentChunk + 1);
+    [self playCurrentChunk];
+}
+
+- (void)cycleSpeedTapped {
+    if (self.speedMultiplier < 1.1f) self.speedMultiplier = 1.25f;
+    else if (self.speedMultiplier < 1.4f) self.speedMultiplier = 1.5f;
+    else self.speedMultiplier = 1.0f;
+
+    if (self.audioPlayer) self.audioPlayer.rate = self.speedMultiplier;
+    [self updateMiniPlayerUIWithState:(self.isPaused ? @"Tạm dừng" : @"Đang đọc")
+                             dotColor:(self.isPaused ? [UIColor systemOrangeColor] : [UIColor systemGreenColor])];
+}
+
+- (void)toggleEngineTapped {
+    self.useOnlineTTS = !self.useOnlineTTS;
+    [self stopAudioOnly];
+    if (self.chunks.count > 0) {
+        self.isPlaying = YES;
+        [self playCurrentChunk];
+    }
+}
+
+- (void)volumeChanged:(UISlider *)sender {
+    self.ttsVolume = sender.value;
+    if (self.audioPlayer) {
+        self.audioPlayer.volume = self.ttsVolume;
+    }
+}
+
+- (void)stopAudioOnly {
+    self.sessionToken++;
+    if (self.audioPlayer) {
+        self.audioPlayer.delegate = nil;
+        [self.audioPlayer stop];
+        self.audioPlayer = nil;
+    }
+    if (self.synthesizer) {
+        [self.synthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+    }
+}
+
+- (void)stopInternalOnly {
+    self.isPlaying = NO;
+    self.isPaused = NO;
+    [self stopAudioOnly];
+}
+
+- (void)stopAndHidePlayer {
+    [self stopInternalOnly];
+    [self.chunks removeAllObjects];
+    [self.audioCache removeAllObjects];
+    self.miniPlayer.hidden = YES;
+}
+
+#pragma mark - Cache & Menu
+
+- (void)flushCacheAndRefreshUI:(void (^)(void))done {
+    [[NSURLCache sharedURLCache] removeAllCachedResponses];
+    NSSet *cacheTypes = [NSSet setWithArray:@[WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeDiskCache]];
+    [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:cacheTypes
+                                               modifiedSince:[NSDate distantPast]
+                                           completionHandler:^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidReceiveMemoryWarningNotification
+                                                                object:[UIApplication sharedApplication]];
+            if (done) done();
+        });
+    }];
 }
 
 - (void)showToast:(NSString *)msg {
@@ -340,39 +707,26 @@
     if (!presenter) return;
 
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"VietSource Tools"
-                                                                   message:@"TTS đọc truyện chữ & Tiện ích nhanh"
+                                                                   message:@"Mini Player TTS & Tiện ích nhanh"
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
 
-    if (self.synthesizer.isSpeaking) {
-        NSString *pauseTitle = self.synthesizer.isPaused ? @"▶ Tiếp tục đọc (TTS)" : @"⏸ Tạm dừng đọc (TTS)";
-        [sheet addAction:[UIAlertAction actionWithTitle:pauseTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-            if (self.synthesizer.isPaused) [self.synthesizer continueSpeaking];
-            else [self.synthesizer pauseSpeakingAtBoundary:AVSpeechBoundaryWord];
-        }]];
-        [sheet addAction:[UIAlertAction actionWithTitle:@"⏹ Dừng đọc (TTS)" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
-            [self.synthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
-            [self.chunks removeAllObjects];
-        }]];
-    } else {
-        [sheet addAction:[UIAlertAction actionWithTitle:@"🔊 Đọc truyện chữ (TTS vi-VN)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-            [self extractVisibleTextWithCompletion:^(NSString *text, NSString *debugInfo) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self startTTSWithText:text debugInfo:debugInfo];
-                });
-            }];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"🔊 Đọc truyện chữ (Mở Mini Player)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self extractVisibleTextWithCompletion:^(NSString *text, NSString *debugInfo) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self startTTSWithText:text debugInfo:debugInfo];
+            });
+        }];
+    }]];
+
+    if (!self.miniPlayer.hidden) {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"⏹ Đóng Mini Player TTS" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+            [self stopAndHidePlayer];
         }]];
     }
 
-    [sheet addAction:[UIAlertAction actionWithTitle:@"⚡ Tốc độ TTS (1.0x / 1.3x / 1.6x)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        if (self.speechRate < 0.52f) self.speechRate = 0.56f;
-        else if (self.speechRate < 0.60f) self.speechRate = 0.62f;
-        else self.speechRate = AVSpeechUtteranceDefaultSpeechRate;
-        [self showToast:[NSString stringWithFormat:@"Đã đổi tốc độ TTS (rate = %.2f)", self.speechRate]];
-    }]];
-
-    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Flush Cache & Làm Mới App (Không cần tắt)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Flush Cache & Làm Mới App" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [self flushCacheAndRefreshUI:^{
-            [self showToast:@"Đã xóa sạch cache & làm mới bộ nhớ (giữ Cloudflare cookies). Kéo Refresh ở External Sources để Update All ngay!"];
+            [self showToast:@"Đã xóa cache URLSession & WebView (giữ nguyên Cloudflare cookies)."];
         }];
     }]];
 
