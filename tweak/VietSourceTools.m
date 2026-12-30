@@ -859,7 +859,7 @@
                 } completion:nil];
             }
             if (self.isPlaying && !self.isPaused) {
-                [self highlightChunkInWebView:nextText];
+                [self highlightChunkInReader:nextText];
             }
         }
         [self updateNowPlayingInfo];
@@ -1477,7 +1477,7 @@
     self.sleepMinutes = 0;
     [self stopAutoScroll];
     [self stopKeepAlivePlayer];
-    [self clearHighlightInWebView];
+    [self clearHighlightInReader];
     [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = nil;
     [MPNowPlayingInfoCenter defaultCenter].playbackState = MPNowPlayingPlaybackStateStopped;
     [[UIApplication sharedApplication] endReceivingRemoteControlEvents];
@@ -1571,12 +1571,56 @@
     for (UIView *sub in view.subviews) [self findWebViewsInView:sub out:out];
 }
 
-- (void)highlightChunkInWebView:(NSString *)chunkText {
-    if (self.isInBackground || chunkText.length < 10) return;
+- (void)findTextViewsInView:(UIView *)view out:(NSMutableArray<UITextView *> *)out {
+    if (view.hidden || view.alpha < 0.01) return;
+    if ([view isKindOfClass:[UITextView class]]) [out addObject:(UITextView *)view];
+    for (UIView *sub in view.subviews) [self findTextViewsInView:sub out:out];
+}
+
+- (void)highlightChunkInReader:(NSString *)chunkText {
+    if (self.isInBackground || chunkText.length < 8) return;
     UIWindow *appWin = [self appContentWindow];
     UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
+    UIView *root = topVC.view ?: appWin;
+
+    // 1. Native UITextView (Paperback 0.9 NovelTextView)
+    NSMutableArray<UITextView *> *tvs = [NSMutableArray array];
+    [self findTextViewsInView:root out:tvs];
+    if (tvs.count > 0) {
+        NSString *n1 = [chunkText substringToIndex:MIN((NSUInteger)22, chunkText.length)];
+        NSString *n2 = (chunkText.length > 22) ? [chunkText substringWithRange:NSMakeRange(6, MIN((NSUInteger)16, chunkText.length - 6))] : n1;
+        UIColor *hlColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.26];
+        BOOL matchedNative = NO;
+        for (UITextView *tv in tvs) {
+            NSString *full = tv.attributedText.string ?: tv.text;
+            if (full.length < 10) continue;
+            NSRange fullRange = NSMakeRange(0, full.length);
+            NSMutableAttributedString *attrStr = tv.attributedText
+                ? [tv.attributedText mutableCopy]
+                : [[NSMutableAttributedString alloc] initWithString:full];
+            [attrStr removeAttribute:NSBackgroundColorAttributeName range:fullRange];
+
+            NSRange hit = [full rangeOfString:n1 options:NSCaseInsensitiveSearch];
+            if (hit.location == NSNotFound && n2.length >= 8) {
+                hit = [full rangeOfString:n2 options:NSCaseInsensitiveSearch];
+            }
+            if (hit.location != NSNotFound) {
+                // Expand highlight to the full sentence/line around hit
+                NSRange lineRange = [full lineRangeForRange:hit];
+                [attrStr addAttribute:NSBackgroundColorAttributeName value:hlColor range:lineRange];
+                matchedNative = YES;
+                tv.attributedText = attrStr;
+                if (tv.isScrollEnabled) [tv scrollRangeToVisible:lineRange];
+            } else {
+                tv.attributedText = attrStr;
+            }
+        }
+        if (matchedNative) return;
+    }
+
+    // 2. Fallback: WKWebView
     NSMutableArray<WKWebView *> *wvs = [NSMutableArray array];
-    [self findWebViewsInView:(topVC.view ?: appWin) out:wvs];
+    [self findWebViewsInView:root out:wvs];
     if (wvs.count == 0) return;
 
     NSString *needle = [[chunkText substringToIndex:MIN((NSUInteger)28, chunkText.length)]
@@ -1595,7 +1639,7 @@
         "var t=(el.innerText||'').trim();"
         "if(t.indexOf(n)!==-1){"
         "el.classList.add('vs-tts-hl');"
-        "el.style.background='rgba(255,59,48,0.20)';"
+        "el.style.background='rgba(255,59,48,0.24)';"
         "el.style.borderRadius='4px';"
         "el.scrollIntoView({behavior:'smooth',block:'center'});"
         "break;}}}catch(e){}})()", needle];
@@ -1608,11 +1652,23 @@
     if (bestWV) [bestWV evaluateJavaScript:js completionHandler:nil];
 }
 
-- (void)clearHighlightInWebView {
+- (void)clearHighlightInReader {
     UIWindow *appWin = [self appContentWindow];
     UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
+    UIView *root = topVC.view ?: appWin;
+
+    NSMutableArray<UITextView *> *tvs = [NSMutableArray array];
+    [self findTextViewsInView:root out:tvs];
+    for (UITextView *tv in tvs) {
+        if (tv.attributedText.length > 0) {
+            NSMutableAttributedString *attrStr = [tv.attributedText mutableCopy];
+            [attrStr removeAttribute:NSBackgroundColorAttributeName range:NSMakeRange(0, attrStr.length)];
+            tv.attributedText = attrStr;
+        }
+    }
+
     NSMutableArray<WKWebView *> *wvs = [NSMutableArray array];
-    [self findWebViewsInView:(topVC.view ?: appWin) out:wvs];
+    [self findWebViewsInView:root out:wvs];
     NSString *js = @"document.querySelectorAll('.vs-tts-hl').forEach(function(e){e.style.background='';e.classList.remove('vs-tts-hl');});";
     for (WKWebView *wv in wvs) {
         [wv evaluateJavaScript:js completionHandler:nil];
