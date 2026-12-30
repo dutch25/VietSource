@@ -54,6 +54,7 @@
 @property (nonatomic, copy) NSString *selectedVoiceTitle;
 @property (nonatomic, assign) BOOL autoTurnPage;
 @property (nonatomic, copy) NSString *lastPageSignature;
+@property (nonatomic, strong) NSArray<NSString *> *lastSpokenTail;
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, assign) BOOL isPaused;
 @property (nonatomic, assign) float speedMultiplier; // 1.0, 1.25, 1.5
@@ -618,7 +619,29 @@
                 break;
             }
         }
+    } else if (self.lastSpokenTail.count > 0) {
+        NSInteger matchedEnd = -1;
+        for (NSInteger t = (NSInteger)self.lastSpokenTail.count - 1; t >= 0 && matchedEnd < 0; t--) {
+            NSString *spoken = self.lastSpokenTail[t];
+            if (spoken.length < 16) continue;
+            NSString *tailNeedle = [spoken substringFromIndex:(spoken.length > 28 ? spoken.length - 28 : 0)];
+            for (NSInteger i = 0; i < (NSInteger)self.chunks.count; i++) {
+                if ([self.chunks[i] isEqualToString:spoken] || [self.chunks[i] containsString:tailNeedle]) {
+                    matchedEnd = i;
+                    break;
+                }
+            }
+        }
+        self.lastSpokenTail = nil;
+        if (matchedEnd >= 0) {
+            if (matchedEnd + 1 >= (NSInteger)self.chunks.count) {
+                [self updateMiniPlayerUIWithState:@"Đã đọc hết" dotColor:[UIColor systemGrayColor]];
+                return;
+            }
+            startIdx = matchedEnd + 1;
+        }
     }
+    self.lastSpokenTail = nil;
 
     NSError *audioErr = nil;
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
@@ -912,6 +935,7 @@
     }
 
     [self updateMiniPlayerUIWithState:@"Đang lật trang" dotColor:[UIColor systemTealColor]];
+    NSArray<NSString *> *prevTail = self.lastSpokenTail;
     NSUInteger tok = self.sessionToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (tok != self.sessionToken || !self.isPlaying || self.isPaused) return;
@@ -922,6 +946,7 @@
                 if (cleaned.length > 60) {
                     NSString *newSig = [cleaned substringToIndex:MIN((NSUInteger)80, cleaned.length)];
                     if (![newSig isEqualToString:self.lastPageSignature]) {
+                        self.lastSpokenTail = prevTail;
                         [self startTTSWithText:cleaned jumpToSnippet:nil debugInfo:debugInfo];
                         return;
                     }
@@ -938,6 +963,10 @@
         if (self.sleepMinutes == -1) {
             [self stopAndHidePlayer];
             return;
+        }
+        if (self.chunks.count > 0) {
+            NSInteger start = MAX(0, (NSInteger)self.chunks.count - 4);
+            self.lastSpokenTail = [self.chunks subarrayWithRange:NSMakeRange(start, self.chunks.count - start)];
         }
         [self autoAdvancePageAndContinue];
         return;
