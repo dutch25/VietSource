@@ -11,9 +11,18 @@ const lists = [
 ];
 const adaptations = [
     ['/truyen/dau-pha-thuong-khung', 'Đấu Phá Thương Khung'],
+    ['/truyen/the-gioi-hoan-my', 'Thế Giới Hoàn Mỹ'],
     ['/truyen/linh-vu-thien-ha', 'Linh Vũ Thiên Hạ'],
+    ['/truyen/vu-dong-can-khon', 'Vũ Động Càn Khôn'],
+    ['/truyen/nguyen-ton', 'Nguyên Tôn'],
+    ['/truyen/dai-chua-te', 'Đại Chúa Tể'],
+    ['/truyen/nhat-niem-vinh-hang', 'Nhất Niệm Vĩnh Hằng'],
+    ['/truyen/gia-thien', 'Già Thiên'],
+    ['/truyen/dau-la-dai-luc', 'Đấu La Đại Lục'],
     ['/truyen/muc-than-ky', 'Mục Thần Ký'],
     ['/truyen/bach-luyen-thanh-than', 'Bách Luyện Thành Thần'],
+    ['/truyen/toan-chuc-cao-thu', 'Toàn Chức Cao Thủ'],
+    ['/truyen/quy-bi-chi-chu', 'Quỷ Bí Chi Chủ'],
 ];
 function coverUrl(value: string): string {
     if (!value.startsWith('https://truyenyy.online/_next/image?')) return value;

@@ -1,6 +1,6 @@
 import {
-    ContentRating, DiscoverSectionType, type Chapter, type ChapterDetails, type DiscoverSection,
-    type DiscoverSectionItem, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
+    ContentRating, DiscoverSectionType, PaperbackInterceptor, type Chapter, type ChapterDetails, type DiscoverSection,
+    type DiscoverSectionItem, type PagedResults, type Request, type SearchQuery, type SearchResultItem, type SourceManga,
 } from '@paperback/types';
 import { parse } from 'parse5';
 import { type ImageNode, novelCardImage, novelImageUrl } from '../novelImages';
@@ -25,6 +25,26 @@ const ADAPTATIONS = [
     ['/truyen-dau-pha-thuong-khung/', 'Đấu Phá Thương Khung'],
     ['/the-gioi-hoan-my/', 'Thế Giới Hoàn Mỹ'],
     ['/linh-vu-thien-ha/', 'Linh Vũ Thiên Hạ'],
+    ['/vu-dong-can-khon/', 'Vũ Động Càn Khôn'],
+    ['/nguyen-ton/', 'Nguyên Tôn'],
+    ['/dai-chua-te/', 'Đại Chúa Tể'],
+    ['/nhat-niem-vinh-hang/', 'Nhất Niệm Vĩnh Hằng'],
+    ['/gia-thien/', 'Già Thiên'],
+    ['/de-ba/', 'Đế Bá'],
+    ['/than-dao-dan-ton-6060282/', 'Thần Đạo Đan Tôn'],
+    ['/van-co-chi-ton/', 'Vạn Cổ Chí Tôn'],
+    ['/vo-thuong-sat-than/', 'Vô Thượng Sát Thần'],
+    ['/ngao-the-dan-than/', 'Ngạo Thế Đan Thần'],
+    ['/doc-ton-tam-gioi/', 'Độc Tôn Tam Giới'],
+    ['/vu-than-chua-te/', 'Võ Thần Chúa Tể'],
+    ['/vinh-hang-thanh-vuong/', 'Vĩnh Hằng Thánh Vương'],
+    ['/dau-la-dai-luc-230420/', 'Đấu La Đại Lục'],
+    ['/muc-than-ky/', 'Mục Thần Ký'],
+    ['/bach-luyen-thanh-than-290820/', 'Bách Luyện Thành Thần'],
+    ['/toan-chuc-cao-thu/', 'Toàn Chức Cao Thủ'],
+    ['/yeu-than-ky/', 'Yêu Thần Ký'],
+    ['/dai-phung-da-canh-nhan/', 'Đại Phụng Đả Canh Nhân'],
+    ['/quy-bi-chi-chu/', 'Quỷ Bí Chi Chủ'],
 ];
 interface Node extends ImageNode {
     value?: string;
@@ -101,8 +121,26 @@ function cards(root: Node): SearchResultItem[] {
     return Array.from(result.values());
 }
 
+class TruyenFullInterceptor extends PaperbackInterceptor {
+    constructor() {
+        super('TruyenFullImageReferer');
+    }
+    override async interceptRequest(request: Request): Promise<Request> {
+        request.headers = {
+            ...(request.headers ?? {}),
+            Referer: BASE + '/',
+        };
+        return request;
+    }
+    override async interceptResponse(_request: Request, _response: any, data: ArrayBuffer): Promise<ArrayBuffer> {
+        return data;
+    }
+}
+
 class TruyenFullExtension {
-    async initialise(): Promise<void> {}
+    async initialise(): Promise<void> {
+        new TruyenFullInterceptor().registerInterceptor();
+    }
     async getDiscoverSections(): Promise<DiscoverSection[]> {
         return SECTIONS.map(({ id, title }) => ({ id, title, type: DiscoverSectionType.simpleCarousel }));
     }
