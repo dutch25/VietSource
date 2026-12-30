@@ -23,6 +23,73 @@ export function getStoredBaseUrl(defaultUrl: string): string {
     return defaultUrl.replace(/\/+$/, '');
 }
 
+function domainStem(urlStr: string): string {
+    try {
+        const host = new URL(urlStr).hostname.replace(/^www\./i, '').toLowerCase();
+        const label = host.split('.')[0] ?? '';
+        return label.replace(/\d+$/, '');
+    } catch {
+        return '';
+    }
+}
+
+export function detectRedirectOrigin(
+    info: { responseUrl?: string; html?: string },
+    currentBaseUrl: string,
+): string | undefined {
+    const currentOrigin = currentBaseUrl.replace(/\/+$/, '');
+    const stem = domainStem(currentOrigin);
+    if (!stem || stem.length < 4) return undefined;
+
+    const candidates: string[] = [];
+    if (info.responseUrl) candidates.push(info.responseUrl);
+    if (info.html) {
+        const canon = info.html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["'](https?:\/\/[^"']+)["']/i)?.[1];
+        const ogUrl = info.html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["'](https?:\/\/[^"']+)["']/i)?.[1];
+        if (canon) candidates.push(canon);
+        if (ogUrl) candidates.push(ogUrl);
+    }
+
+    for (const raw of candidates) {
+        try {
+            const u = new URL(raw);
+            if (!/^https?:$/i.test(u.protocol)) continue;
+            const origin = `${u.protocol}//${u.host}`;
+            if (origin.toLowerCase() === currentOrigin.toLowerCase()) continue;
+            if (domainStem(origin).includes(stem.slice(0, 6))) {
+                Application.setState(origin, 'baseUrl');
+                return origin;
+            }
+        } catch {
+            // ignore invalid URLs
+        }
+    }
+    return undefined;
+}
+
+export async function probeNextNumberedDomain(
+    currentBaseUrl: string,
+    probeFn: (candidateOrigin: string) => Promise<boolean>,
+): Promise<string | undefined> {
+    const match = currentBaseUrl.replace(/\/+$/, '').match(/^(https?:\/\/(?:www\.)?[a-z-]+?)(\d+)(\.[a-z.]+)$/i);
+    if (!match) return undefined;
+    const [, prefix, numStr, tld] = match;
+    const start = Number(numStr);
+    if (isNaN(start)) return undefined;
+    for (let nextNum = start + 1; nextNum <= start + 5; nextNum++) {
+        const candidate = `${prefix}${nextNum}${tld}`;
+        try {
+            if (await probeFn(candidate)) {
+                Application.setState(candidate, 'baseUrl');
+                return candidate;
+            }
+        } catch {
+            // try next candidate
+        }
+    }
+    return undefined;
+}
+
 export class DomainSettingsForm extends Form {
     private currentUrl: string;
 

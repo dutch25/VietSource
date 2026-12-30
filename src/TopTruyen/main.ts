@@ -16,10 +16,12 @@ import {
 import * as cheerio from 'cheerio';
 import {
     AdvancedFilterForm,
+    detectRedirectOrigin,
     DomainSettingsForm,
     expose09Extension,
     getStoredBaseUrl,
     installLegacyAppShim,
+    probeNextNumberedDomain,
     to09CarouselItems,
     to09Chapters,
     to09SearchItems,
@@ -69,17 +71,32 @@ const interceptor = new TopTruyenInterceptor();
 let cachedGenres: { id: string; title: string }[] = [];
 
 async function fetchDoc(url: string): Promise<cheerio.CheerioAPI> {
-    const domain = getStoredBaseUrl(DEFAULT_BASE_URL) + '/';
+    const base = getStoredBaseUrl(DEFAULT_BASE_URL);
     if (!cachedUserAgent) cachedUserAgent = await Application.getDefaultUserAgent();
-    const [res, data] = await Application.scheduleRequest({
-        url,
+    const doReq = (targetUrl: string, origin: string) => Application.scheduleRequest({
+        url: targetUrl,
         method: 'GET',
-        headers: { Referer: domain, 'User-Agent': cachedUserAgent },
+        headers: { Referer: `${origin}/`, 'User-Agent': cachedUserAgent },
     });
+
+    let res: any;
+    let data: ArrayBuffer;
+    try {
+        [res, data] = await doReq(url, base);
+    } catch (err) {
+        const nextDomain = await probeNextNumberedDomain(base, async (candidate) => {
+            const [r] = await doReq(`${candidate}/`, candidate);
+            return r.status >= 200 && r.status < 400;
+        });
+        if (!nextDomain) throw err;
+        [res, data] = await doReq(url.replace(base, nextDomain), nextDomain);
+    }
+    const html = Application.arrayBufferToUTF8String(data);
+    detectRedirectOrigin({ responseUrl: res?.url, html }, base);
     if (res.status < 200 || res.status >= 300) {
         throw new Error(`TopTruyen: HTTP ${res.status}`);
     }
-    return cheerio.load(Application.arrayBufferToUTF8String(data));
+    return cheerio.load(html);
 }
 
 async function ensureGenres(): Promise<{ id: string; title: string }[]> {

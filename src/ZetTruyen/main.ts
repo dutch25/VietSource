@@ -19,10 +19,12 @@ import {
 import * as cheerio from 'cheerio';
 import {
     AdvancedFilterForm,
+    detectRedirectOrigin,
     DomainSettingsForm,
     expose09Extension,
     getStoredBaseUrl,
     installLegacyAppShim,
+    probeNextNumberedDomain,
     to09CarouselItems,
     to09Chapters,
     to09SearchItems,
@@ -72,23 +74,40 @@ const interceptor = new ZetTruyenInterceptor();
 async function fetchRaw(url: string): Promise<string> {
     const domain = getStoredBaseUrl(DEFAULT_BASE_URL);
     if (!cachedUserAgent) cachedUserAgent = await Application.getDefaultUserAgent();
-    const cookies = cookieStorageInterceptor.cookiesForUrl(url);
-    const cookieHeader = cookies.length ? cookies.map(c => `${c.name}=${c.value}`).join('; ') : undefined;
-    const [res, data] = await Application.scheduleRequest({
-        url,
-        method: 'GET',
-        headers: {
-            Referer: `${domain}/`,
-            'User-Agent': cachedUserAgent,
-            ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-        },
-    });
-    const text = Application.arrayBufferToUTF8String(data);
-    if (res.status === 403 || res.status === 503 || text.includes('Just a moment...') || text.includes('cf-challenge')) {
-        throw new CloudflareError({
-            url: `${domain}/`,
+    const doReq = async (targetUrl: string, base: string) => {
+        const cookies = cookieStorageInterceptor.cookiesForUrl(targetUrl);
+        const cookieHeader = cookies.length ? cookies.map(c => `${c.name}=${c.value}`).join('; ') : undefined;
+        return Application.scheduleRequest({
+            url: targetUrl,
             method: 'GET',
-            headers: { Referer: `${domain}/`, 'User-Agent': cachedUserAgent },
+            headers: {
+                Referer: `${base}/`,
+                'User-Agent': cachedUserAgent,
+                ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+            },
+        });
+    };
+
+    let res: any;
+    let data: ArrayBuffer;
+    try {
+        [res, data] = await doReq(url, domain);
+    } catch (err) {
+        const nextDomain = await probeNextNumberedDomain(domain, async (candidate) => {
+            const [r] = await doReq(`${candidate}/`, candidate);
+            return r.status >= 200 && r.status < 400;
+        });
+        if (!nextDomain) throw err;
+        [res, data] = await doReq(url.replace(domain, nextDomain), nextDomain);
+    }
+    const text = Application.arrayBufferToUTF8String(data);
+    detectRedirectOrigin({ responseUrl: res?.url, html: text }, domain);
+    if (res.status === 403 || res.status === 503 || text.includes('Just a moment...') || text.includes('cf-challenge')) {
+        const latestDomain = getStoredBaseUrl(DEFAULT_BASE_URL);
+        throw new CloudflareError({
+            url: `${latestDomain}/`,
+            method: 'GET',
+            headers: { Referer: `${latestDomain}/`, 'User-Agent': cachedUserAgent },
         });
     }
     if (res.status < 200 || res.status >= 300) {
@@ -122,7 +141,8 @@ class ZetTruyenExtension {
         for (const c of cookies) cookieStorageInterceptor.setCookie(c);
     }
 
-    async cloudflareBypassCompleted(_request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
+    async cloudflareBypassCompleted(request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
+        detectRedirectOrigin({ responseUrl: request?.url }, getStoredBaseUrl(DEFAULT_BASE_URL));
         await this.saveCloudflareBypassCookies(cookies);
     }
 

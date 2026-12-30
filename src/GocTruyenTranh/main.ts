@@ -19,6 +19,7 @@ import {
 import * as cheerio from 'cheerio';
 import {
     AdvancedFilterForm,
+    detectRedirectOrigin,
     DomainSettingsForm,
     expose09Extension,
     getStoredBaseUrl,
@@ -90,6 +91,7 @@ async function fetchRaw(url: string, opts?: { method?: 'GET' | 'POST'; headers?:
         ...(opts?.body ? { body: opts.body } : {}),
     });
     const text = Application.arrayBufferToUTF8String(data);
+    detectRedirectOrigin({ responseUrl: (res as any)?.url, html: text }, getStoredBaseUrl(DEFAULT_BASE_URL));
     if (res.status === 403 || res.status === 503 || text.includes('Just a moment...') || text.includes('cf-challenge')) {
         throw new CloudflareError({
             url: `${domain}trang-chu`,
@@ -128,7 +130,8 @@ class GocTruyenTranhExtension {
         for (const c of cookies) cookieStorageInterceptor.setCookie(c);
     }
 
-    async cloudflareBypassCompleted(_request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
+    async cloudflareBypassCompleted(request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
+        detectRedirectOrigin({ responseUrl: request?.url }, getStoredBaseUrl(DEFAULT_BASE_URL));
         await this.saveCloudflareBypassCookies(cookies);
     }
 

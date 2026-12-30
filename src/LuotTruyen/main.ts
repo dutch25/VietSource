@@ -19,10 +19,12 @@ import {
 import * as cheerio from 'cheerio';
 import {
     AdvancedFilterForm,
+    detectRedirectOrigin,
     DomainSettingsForm,
     expose09Extension,
     getStoredBaseUrl,
     installLegacyAppShim,
+    probeNextNumberedDomain,
     to09CarouselItems,
     to09Chapters,
     to09SearchItems,
@@ -74,25 +76,42 @@ const interceptor = new LuotTruyenInterceptor();
 async function fetchDoc(url: string, opts?: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string }): Promise<cheerio.CheerioAPI> {
     const baseUrl = getStoredBaseUrl(DEFAULT_BASE_URL);
     if (!cachedUserAgent) cachedUserAgent = await Application.getDefaultUserAgent();
-    const cookies = cookieStorageInterceptor.cookiesForUrl(url);
-    const cookieHeader = cookies.length ? cookies.map(c => `${c.name}=${c.value}`).join('; ') : undefined;
-    const [res, data] = await Application.scheduleRequest({
-        url,
-        method: opts?.method ?? 'GET',
-        headers: {
-            Referer: `${baseUrl}/`,
-            'User-Agent': cachedUserAgent,
-            ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-            ...(opts?.headers ?? {}),
-        },
-        ...(opts?.body ? { body: opts.body } : {}),
-    });
+    const doReq = (targetUrl: string, origin: string) => {
+        const cookies = cookieStorageInterceptor.cookiesForUrl(targetUrl);
+        const cookieHeader = cookies.length ? cookies.map(c => `${c.name}=${c.value}`).join('; ') : undefined;
+        return Application.scheduleRequest({
+            url: targetUrl,
+            method: opts?.method ?? 'GET',
+            headers: {
+                Referer: `${origin}/`,
+                'User-Agent': cachedUserAgent,
+                ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+                ...(opts?.headers ?? {}),
+            },
+            ...(opts?.body ? { body: opts.body } : {}),
+        });
+    };
+
+    let res: any;
+    let data: ArrayBuffer;
+    try {
+        [res, data] = await doReq(url, baseUrl);
+    } catch (err) {
+        const nextDomain = await probeNextNumberedDomain(baseUrl, async (candidate) => {
+            const [r] = await doReq(`${candidate}/`, candidate);
+            return r.status >= 200 && r.status < 400;
+        });
+        if (!nextDomain) throw err;
+        [res, data] = await doReq(url.replace(baseUrl, nextDomain), nextDomain);
+    }
     const html = Application.arrayBufferToUTF8String(data);
+    detectRedirectOrigin({ responseUrl: res?.url, html }, baseUrl);
     if (res.status === 403 || res.status === 503 || html.includes('Just a moment...') || html.includes('cf-challenge')) {
+        const latestBase = getStoredBaseUrl(DEFAULT_BASE_URL);
         throw new CloudflareError({
-            url: `${baseUrl}/`,
+            url: `${latestBase}/`,
             method: 'GET',
-            headers: { Referer: `${baseUrl}/`, 'User-Agent': cachedUserAgent },
+            headers: { Referer: `${latestBase}/`, 'User-Agent': cachedUserAgent },
         });
     }
     if (res.status < 200 || res.status >= 300) {
@@ -129,7 +148,8 @@ class LuotTruyenExtension {
         for (const c of cookies) cookieStorageInterceptor.setCookie(c);
     }
 
-    async cloudflareBypassCompleted(_request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
+    async cloudflareBypassCompleted(request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
+        detectRedirectOrigin({ responseUrl: request?.url }, getStoredBaseUrl(DEFAULT_BASE_URL));
         await this.saveCloudflareBypassCookies(cookies);
     }
 

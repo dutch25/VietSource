@@ -4,7 +4,7 @@ import {
     SourceStateManager,
 } from '@paperback/types/lib/compat/0.8';
 
-export const DEFAULT_BASE_URL = 'https://www.toptruyenzone13.com';
+export const DEFAULT_BASE_URL = 'https://www.toptruyenzone15.com';
 
 export const getDomain = async (stateManager: SourceStateManager): Promise<string> => {
     return (await stateManager.retrieve('baseUrl') as string) ?? DEFAULT_BASE_URL;
