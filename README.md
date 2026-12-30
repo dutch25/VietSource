@@ -7,31 +7,33 @@
 <h3 align="center">Kho tiện ích mở rộng đọc truyện tranh &amp; tiểu thuyết tiếng Việt dành cho Paperback (iOS)</h3>
 
 <p align="center">
-  <a href="https://dutch25.github.io/VietSource/0.9/stable/"><img src="https://img.shields.io/badge/Cài_đặt_vào-Paperback_0.9-2e84bf?style=for-the-badge&logo=apple" alt="Add to Paperback 0.9" /></a>
-  <img src="https://img.shields.io/badge/Paperback-v0.9-blue?style=for-the-badge" alt="Paperback Version" />
-  <img src="https://img.shields.io/badge/Language-TypeScript-3178C6?style=for-the-badge&logo=typescript" alt="TypeScript" />
+  <a href="https://dutch25.github.io/VietSource/0.9/stable/"><img src="https://img.shields.io/badge/Cài_đặt_Paperback_0.9-Manga_%26_Novel-2e84bf?style=for-the-badge&logo=apple" alt="Add Paperback 0.9" /></a>
+  <a href="https://dutch25.github.io/VietSource/0.8/"><img src="https://img.shields.io/badge/Cài_đặt_Paperback_0.8-Legacy-4b5563?style=for-the-badge&logo=apple" alt="Add Paperback 0.8" /></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Paperback-v0.9_%26_v0.8-blue?style=flat-square" alt="Paperback Version" />
+  <img src="https://img.shields.io/badge/Language-TypeScript-3178C6?style=flat-square&logo=typescript" alt="TypeScript" />
 </p>
 
 ---
 
 ## 🚀 Hướng Dẫn Thêm Repository
 
+### Cách 1: Bấm nút cài đặt nhanh (Khuyên dùng)
+
+| Phiên Bản | Bấm Để Mở Trang Cài Đặt | Link Repo (nếu cần nhập tay) |
+| :--- | :---: | :--- |
+| **Paperback 0.9** *(Đủ Manga, Comic &amp; Novel)* | <a href="https://dutch25.github.io/VietSource/0.9/stable/"><img src="https://img.shields.io/badge/Add_to_Paperback_0.9-2e84bf?style=for-the-badge&amp;logo=apple" alt="Add 0.9" /></a> | `https://dutch25.github.io/VietSource/0.9/stable/` |
+| **Paperback 0.8** *(Legacy - 24 nguồn truyện tranh)* | <a href="https://dutch25.github.io/VietSource/0.8/"><img src="https://img.shields.io/badge/Add_to_Paperback_0.8-4b5563?style=for-the-badge&amp;logo=apple" alt="Add 0.8" /></a> | `https://dutch25.github.io/VietSource/0.8/` |
+
+> **Mẹo trên iPhone/iPad:** Bấm vào nút **Add to Paperback** ở trên → trang web mở ra → bấm nút đỏ **"Add Repository to Paperback"** để thêm thẳng vào app, không cần copy/paste.
+
+### Cách 2: Nhập tay trong app Paperback
 1. Mở ứng dụng **Paperback** trên thiết bị iOS của bạn.
 2. Vào **Settings (Cài đặt) → External Sources (Nguồn mở rộng)**.
-3. Nhấn dấu `+` và nhập URL repository:
-   - **Paperback 0.9 (Khuyên dùng - đủ Manga, Comic & Novel):**
-     ```text
-     https://dutch25.github.io/VietSource/0.9/stable/
-     ```
-   - **URL gốc:**
-     ```text
-     https://dutch25.github.io/VietSource/
-     ```
+3. Nhấn dấu `+` và dán URL tương ứng với phiên bản app của bạn ở bảng trên.
 4. Chọn và cài đặt các nguồn truyện theo danh sách bên dưới.
-
-Hoặc mở trực tiếp trên iPhone/iPad:
-- **[Add 0.9 Repo to Paperback](paperback://addRepo?displayName=Dutch25%200.9&url=https%3A%2F%2Fdutch25.github.io%2FVietSource%2F0.9%2Fstable%2F)**
-- **[Add Root Repo to Paperback](paperback://addRepo?displayName=Dutch25&url=https%3A%2F%2Fdutch25.github.io%2FVietSource%2F)**
 
 ---
 
