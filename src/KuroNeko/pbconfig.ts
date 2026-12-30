@@ -1,4 +1,23 @@
-import { KuroNekoInfo } from './KuroNeko';
-import { to09SourceInfo } from '../compat08';
+import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
-export default to09SourceInfo(KuroNekoInfo);
+const info: ExtensionInfo = {
+    version: '1.0.7',
+    name: 'KuroNeko',
+    icon: 'icon.png',
+    description: 'Extension that pulls manga from Kuro Neko (mimihentai.net)',
+    contentRating: ContentRating.ADULT,
+    developers: [{ name: 'Dutch25' }],
+    language: 'vi',
+    badges: [
+        { label: 'Adult', backgroundColor: '#dc2626', textColor: '#ffffff' },
+        { label: '18+', backgroundColor: '#ca8a04', textColor: '#ffffff' },
+    ],
+    capabilities: [
+        SourceIntents.CHAPTER_PROVIDING,
+        SourceIntents.DISCOVER_SECTION_PROVIDING,
+        SourceIntents.SEARCH_RESULT_PROVIDING,
+        SourceIntents.SETTINGS_FORM_PROVIDING,
+        SourceIntents.CLOUDFLARE_BYPASS_PROVIDING,
+    ],
+};
+export default info;
