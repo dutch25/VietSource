@@ -35,16 +35,20 @@
 @property (nonatomic, strong) UILabel *snippetLabel;
 @property (nonatomic, strong) UIButton *playPauseBtn;
 @property (nonatomic, strong) UIButton *speedBtn;
-@property (nonatomic, strong) UIButton *engineBtn;
+@property (nonatomic, strong) UIButton *voiceBtn;
+@property (nonatomic, strong) UIButton *autoBtn;
 @property (nonatomic, strong) UISlider *volumeSlider;
 
-// TTS Engines
+// TTS Engines & Voices
 @property (nonatomic, strong) AVSpeechSynthesizer *synthesizer;
 @property (nonatomic, strong) AVAudioPlayer *audioPlayer;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSData *> *audioCache;
 @property (nonatomic, strong) NSMutableArray<NSString *> *chunks;
 @property (nonatomic, assign) NSInteger currentChunk;
-@property (nonatomic, assign) BOOL useOnlineTTS;
+@property (nonatomic, copy) NSString *selectedVoiceId; // @"google_vi", @"google_slow", @"ios_male", @"ios_female", or AVSpeechSynthesisVoice.identifier
+@property (nonatomic, copy) NSString *selectedVoiceTitle;
+@property (nonatomic, assign) BOOL autoTurnPage;
+@property (nonatomic, copy) NSString *lastPageSignature;
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, assign) BOOL isPaused;
 @property (nonatomic, assign) float speedMultiplier; // 1.0, 1.25, 1.5
@@ -66,7 +70,9 @@
         inst = [[VSToolsManager alloc] init];
         inst.speedMultiplier = 1.0f;
         inst.ttsVolume = 1.0f;
-        inst.useOnlineTTS = YES;
+        inst.selectedVoiceId = @"google_vi";
+        inst.selectedVoiceTitle = @"Google Nữ";
+        inst.autoTurnPage = YES;
         inst.chunks = [NSMutableArray array];
         inst.audioCache = [NSMutableDictionary dictionary];
     });
@@ -189,21 +195,24 @@
 
     // Controls row
     CGFloat ctrlY = 67.0;
-    UIButton *prevBtn = [self makePillButton:@"⏮" frame:CGRectMake(14, ctrlY, 34, 28) action:@selector(prevChunkTapped)];
-    UIButton *playBtn = [self makePillButton:@"⏸" frame:CGRectMake(54, ctrlY, 42, 28) action:@selector(togglePlayPauseTapped)];
-    UIButton *nextBtn = [self makePillButton:@"⏭" frame:CGRectMake(102, ctrlY, 34, 28) action:@selector(nextChunkTapped)];
-    UIButton *spdBtn  = [self makePillButton:@"1.0x" frame:CGRectMake(144, ctrlY, 52, 28) action:@selector(cycleSpeedTapped)];
-    UIButton *engBtn  = [self makePillButton:@"Google" frame:CGRectMake(202, ctrlY, w - 216, 28) action:@selector(toggleEngineTapped)];
+    UIButton *prevBtn = [self makePillButton:@"⏮" frame:CGRectMake(12, ctrlY, 30, 28) action:@selector(prevChunkTapped)];
+    UIButton *playBtn = [self makePillButton:@"⏸" frame:CGRectMake(46, ctrlY, 36, 28) action:@selector(togglePlayPauseTapped)];
+    UIButton *nextBtn = [self makePillButton:@"⏭" frame:CGRectMake(86, ctrlY, 30, 28) action:@selector(nextChunkTapped)];
+    UIButton *spdBtn  = [self makePillButton:@"1.0x" frame:CGRectMake(120, ctrlY, 44, 28) action:@selector(cycleSpeedTapped)];
+    UIButton *autoB   = [self makePillButton:@"Auto" frame:CGRectMake(168, ctrlY, 44, 28) action:@selector(toggleAutoNextTapped)];
+    UIButton *vBtn    = [self makePillButton:@"Giọng ▾" frame:CGRectMake(216, ctrlY, w - 228, 28) action:@selector(showVoiceDropdownTapped)];
 
     [card addSubview:prevBtn];
     [card addSubview:playBtn];
     [card addSubview:nextBtn];
     [card addSubview:spdBtn];
-    [card addSubview:engBtn];
+    [card addSubview:autoB];
+    [card addSubview:vBtn];
 
     self.playPauseBtn = playBtn;
     self.speedBtn = spdBtn;
-    self.engineBtn = engBtn;
+    self.autoBtn = autoB;
+    self.voiceBtn = vBtn;
 
     // Volume bar row
     UILabel *volIcon = [[UILabel alloc] initWithFrame:CGRectMake(14, 100, 22, 22)];
@@ -581,6 +590,7 @@
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
 
     self.sessionToken++;
+    self.lastPageSignature = [cleaned substringToIndex:MIN((NSUInteger)80, cleaned.length)];
     self.currentChunk = startIdx;
     self.isPlaying = YES;
     self.isPaused = NO;
@@ -602,9 +612,8 @@
 
 - (void)updateMiniPlayerUIWithState:(NSString *)stateText dotColor:(UIColor *)dotColor {
     dispatch_async(dispatch_get_main_queue(), ^{
-        NSString *engineName = self.useOnlineTTS ? @"Google TTS" : @"iOS TTS";
         NSInteger idx = MIN(self.currentChunk + 1, (NSInteger)self.chunks.count);
-        self.statusLabel.text = [NSString stringWithFormat:@"%@ (%ld/%lu) · %@", stateText, (long)idx, (unsigned long)self.chunks.count, engineName];
+        self.statusLabel.text = [NSString stringWithFormat:@"%@ (%ld/%lu) · %@", stateText, (long)idx, (unsigned long)self.chunks.count, self.selectedVoiceTitle ?: @"TTS"];
         self.statusDot.backgroundColor = dotColor;
 
         if (!self.isPaused && self.isPlaying) {
@@ -631,8 +640,15 @@
         }
         [self.playPauseBtn setTitle:(self.isPaused ? @"▶" : @"⏸") forState:UIControlStateNormal];
         [self.speedBtn setTitle:[NSString stringWithFormat:@"%.2gx", self.speedMultiplier] forState:UIControlStateNormal];
-        [self.engineBtn setTitle:(self.useOnlineTTS ? @"Google" : @"Offline") forState:UIControlStateNormal];
+        self.autoBtn.backgroundColor = self.autoTurnPage
+            ? [[UIColor systemGreenColor] colorWithAlphaComponent:0.35]
+            : [UIColor colorWithWhite:1.0 alpha:0.10];
+        [self.voiceBtn setTitle:@"Giọng ▾" forState:UIControlStateNormal];
     });
+}
+
+- (BOOL)isOnlineVoiceSelected {
+    return [self.selectedVoiceId hasPrefix:@"google_"];
 }
 
 - (void)fetchGoogleTTSForIndex:(NSInteger)idx token:(NSUInteger)token completion:(void (^)(NSData * _Nullable mp3))completion {
@@ -647,7 +663,8 @@
     }
     NSString *text = self.chunks[idx];
     NSString *encoded = [text stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-    NSString *urlStr = [NSString stringWithFormat:@"https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=%@", encoded];
+    NSString *spdParam = [self.selectedVoiceId isEqualToString:@"google_slow"] ? @"&ttsspeed=0.88" : @"";
+    NSString *urlStr = [NSString stringWithFormat:@"https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob%@&q=%@", spdParam, encoded];
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) { if (completion) completion(nil); return; }
 
@@ -671,17 +688,97 @@
     }] resume];
 }
 
-- (void)playCurrentChunk {
-    if (self.currentChunk < 0 || self.currentChunk >= (NSInteger)self.chunks.count) {
+- (void)findScrollViewsInView:(UIView *)view out:(NSMutableArray<UIScrollView *> *)out {
+    if (view.hidden || view.alpha < 0.01) return;
+    if ([view isKindOfClass:[UIScrollView class]]) {
+        [out addObject:(UIScrollView *)view];
+    }
+    for (UIView *sub in view.subviews) {
+        [self findScrollViewsInView:sub out:out];
+    }
+}
+
+- (void)autoAdvancePageAndContinue {
+    if (!self.autoTurnPage || !self.isPlaying || self.isPaused) {
         [self stopInternalOnly];
         [self updateMiniPlayerUIWithState:@"Đã đọc xong" dotColor:[UIColor systemGrayColor]];
+        return;
+    }
+
+    UIWindow *appWin = [self appContentWindow];
+    UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
+    UIView *scanRoot = topVC.view ?: appWin;
+
+    NSMutableArray<UIScrollView *> *scrolls = [NSMutableArray array];
+    [self findScrollViewsInView:scanRoot out:scrolls];
+
+    UIScrollView *bestScroll = nil;
+    CGFloat bestArea = 0;
+    for (UIScrollView *sv in scrolls) {
+        CGFloat area = sv.bounds.size.width * sv.bounds.size.height;
+        if (area > bestArea && (sv.contentSize.width > sv.bounds.size.width + 20 || sv.contentSize.height > sv.bounds.size.height + 20)) {
+            bestArea = area;
+            bestScroll = sv;
+        }
+    }
+
+    BOOL didScroll = NO;
+    if (bestScroll) {
+        CGPoint off = bestScroll.contentOffset;
+        if (bestScroll.contentSize.width > bestScroll.bounds.size.width + 20) {
+            CGFloat nextX = off.x + bestScroll.bounds.size.width;
+            if (nextX < bestScroll.contentSize.width - 10) {
+                [bestScroll setContentOffset:CGPointMake(nextX, off.y) animated:YES];
+                didScroll = YES;
+            }
+        } else if (bestScroll.contentSize.height > bestScroll.bounds.size.height + 20) {
+            CGFloat maxY = MAX(0, bestScroll.contentSize.height - bestScroll.bounds.size.height);
+            CGFloat nextY = MIN(off.y + bestScroll.bounds.size.height * 0.85, maxY);
+            if (nextY > off.y + 10) {
+                [bestScroll setContentOffset:CGPointMake(off.x, nextY) animated:YES];
+                didScroll = YES;
+            }
+        }
+    }
+
+    if (!didScroll) {
+        [self stopInternalOnly];
+        [self updateMiniPlayerUIWithState:@"Hết trang" dotColor:[UIColor systemGrayColor]];
+        return;
+    }
+
+    [self updateMiniPlayerUIWithState:@"Đang lật trang" dotColor:[UIColor systemTealColor]];
+    NSUInteger tok = self.sessionToken;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (tok != self.sessionToken || !self.isPlaying || self.isPaused) return;
+        [self extractVisibleTextWithCompletion:^(NSString *text, NSString *debugInfo) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (tok != self.sessionToken || !self.isPlaying || self.isPaused) return;
+                NSString *cleaned = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                if (cleaned.length > 60) {
+                    NSString *newSig = [cleaned substringToIndex:MIN((NSUInteger)80, cleaned.length)];
+                    if (![newSig isEqualToString:self.lastPageSignature]) {
+                        [self startTTSWithText:cleaned jumpToSnippet:nil debugInfo:debugInfo];
+                        return;
+                    }
+                }
+                [self stopInternalOnly];
+                [self updateMiniPlayerUIWithState:@"Đã đọc hết" dotColor:[UIColor systemGrayColor]];
+            });
+        }];
+    });
+}
+
+- (void)playCurrentChunk {
+    if (self.currentChunk < 0 || self.currentChunk >= (NSInteger)self.chunks.count) {
+        [self autoAdvancePageAndContinue];
         return;
     }
 
     NSUInteger tok = self.sessionToken;
     self.isPaused = NO;
 
-    if (self.useOnlineTTS) {
+    if ([self isOnlineVoiceSelected]) {
         [self updateMiniPlayerUIWithState:@"Đang tải" dotColor:[UIColor systemYellowColor]];
         [self fetchGoogleTTSForIndex:self.currentChunk token:tok completion:^(NSData *mp3) {
             if (tok != self.sessionToken || self.isPaused) return;
@@ -696,12 +793,10 @@
                     [self.audioPlayer prepareToPlay];
                     [self.audioPlayer play];
                     [self updateMiniPlayerUIWithState:@"Đang đọc" dotColor:[UIColor systemGreenColor]];
-                    // Prefetch next chunk for gapless playback
                     [self fetchGoogleTTSForIndex:(self.currentChunk + 1) token:tok completion:nil];
                     return;
                 }
             }
-            // Fallback to offline iOS TTS if Google TTS unavailable
             [self speakChunkOffline:self.currentChunk];
         }];
     } else {
@@ -712,6 +807,9 @@
 - (AVSpeechSynthesisVoice *)bestVietnameseVoice {
     NSArray<AVSpeechSynthesisVoice *> *voices = [AVSpeechSynthesisVoice speechVoices];
     AVSpeechSynthesisVoice *fallback = [AVSpeechSynthesisVoice voiceWithLanguage:@"vi-VN"];
+    for (AVSpeechSynthesisVoice *v in voices) {
+        if ([v.identifier isEqualToString:self.selectedVoiceId]) return v;
+    }
     for (AVSpeechSynthesisVoice *v in voices) {
         if ([v.language hasPrefix:@"vi"]) {
             if (v.quality == AVSpeechSynthesisVoiceQualityEnhanced) return v;
@@ -732,9 +830,13 @@
     AVSpeechSynthesisVoice *voice = [self bestVietnameseVoice];
     if (voice) utt.voice = voice;
     utt.volume = self.ttsVolume;
+    if ([self.selectedVoiceId isEqualToString:@"ios_male"]) utt.pitchMultiplier = 0.85f;
+    else if ([self.selectedVoiceId isEqualToString:@"ios_female"]) utt.pitchMultiplier = 1.15f;
+    else utt.pitchMultiplier = 1.0f;
+
     utt.rate = MIN(MAX(AVSpeechUtteranceDefaultSpeechRate * self.speedMultiplier, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate);
     [self.synthesizer speakUtterance:utt];
-    [self updateMiniPlayerUIWithState:@"Đang đọc (Offline)" dotColor:[UIColor systemGreenColor]];
+    [self updateMiniPlayerUIWithState:@"Đang đọc" dotColor:[UIColor systemGreenColor]];
 }
 
 #pragma mark - Delegates
@@ -803,13 +905,61 @@
                              dotColor:(self.isPaused ? [UIColor systemOrangeColor] : [UIColor systemGreenColor])];
 }
 
-- (void)toggleEngineTapped {
-    self.useOnlineTTS = !self.useOnlineTTS;
+- (void)toggleAutoNextTapped {
+    self.autoTurnPage = !self.autoTurnPage;
+    [self updateMiniPlayerUIWithState:(self.isPaused ? @"Tạm dừng" : @"Đang đọc")
+                             dotColor:(self.isPaused ? [UIColor systemOrangeColor] : [UIColor systemGreenColor])];
+}
+
+- (void)selectVoiceId:(NSString *)vid title:(NSString *)title {
+    self.selectedVoiceId = vid;
+    self.selectedVoiceTitle = title;
+    [self.audioCache removeAllObjects];
     [self stopAudioOnly];
     if (self.chunks.count > 0) {
         self.isPlaying = YES;
         [self playCurrentChunk];
     }
+}
+
+- (void)showVoiceDropdownTapped {
+    UIViewController *presenter = self.overlayWindow.rootViewController;
+    if (!presenter) return;
+
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Chọn Giọng Đọc (TTS)"
+                                                                   message:@"Mẹo: Vào Cài đặt iPhone → Trợ năng → Nội dung được đọc → Tiếng Việt để tải giọng Linh (Enhanced)"
+                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+
+    NSArray<NSArray<NSString *> *> *presets = @[
+        @[@"google_vi", @"Google Nữ (Online - Chuẩn)"],
+        @[@"google_slow", @"Google Kể Chuyện (Online - Nhẹ)"],
+        @[@"ios_male", @"iOS Nam Trầm (Offline - Pitch 0.85)"],
+        @[@"ios_female", @"iOS Nữ Thanh (Offline - Pitch 1.15)"],
+    ];
+    for (NSArray<NSString *> *p in presets) {
+        NSString *mark = [self.selectedVoiceId isEqualToString:p[0]] ? @"✓ " : @"";
+        [sheet addAction:[UIAlertAction actionWithTitle:[mark stringByAppendingString:p[1]] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            [self selectVoiceId:p[0] title:p[1]];
+        }]];
+    }
+
+    for (AVSpeechSynthesisVoice *v in [AVSpeechSynthesisVoice speechVoices]) {
+        if ([v.language hasPrefix:@"vi"]) {
+            NSString *q = (v.quality == AVSpeechSynthesisVoiceQualityEnhanced) ? @" (Enhanced)" : @"";
+            NSString *title = [NSString stringWithFormat:@"iOS %@%@ [%@]", v.name, q, v.language];
+            NSString *mark = [self.selectedVoiceId isEqualToString:v.identifier] ? @"✓ " : @"";
+            [sheet addAction:[UIAlertAction actionWithTitle:[mark stringByAppendingString:title] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                [self selectVoiceId:v.identifier title:[NSString stringWithFormat:@"iOS %@", v.name]];
+            }]];
+        }
+    }
+
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
+    if (sheet.popoverPresentationController && self.voiceBtn) {
+        sheet.popoverPresentationController.sourceView = self.voiceBtn;
+        sheet.popoverPresentationController.sourceRect = self.voiceBtn.bounds;
+    }
+    [presenter presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)volumeChanged:(UISlider *)sender {
