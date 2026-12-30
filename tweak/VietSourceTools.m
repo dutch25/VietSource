@@ -2,7 +2,44 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <AVFoundation/AVFoundation.h>
-#include <stdlib.h>
+#import <objc/runtime.h>
+
+static NSURLRequest *VSBypassCacheRequestIfNeeded(NSURLRequest *request) {
+    NSString *host = request.URL.host.lowercaseString;
+    if (!host || (![host hasSuffix:@"github.io"] && ![host isEqualToString:@"raw.githubusercontent.com"])) {
+        return request;
+    }
+    NSMutableURLRequest *mut = [request mutableCopy];
+    mut.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
+    [mut setValue:@"no-cache, no-store, must-revalidate" forHTTPHeaderField:@"Cache-Control"];
+    [mut setValue:@"no-cache" forHTTPHeaderField:@"Pragma"];
+    return [mut copy];
+}
+
+static IMP orig_dataTaskWithRequest = NULL;
+static IMP orig_dataTaskWithRequestCompletion = NULL;
+
+static NSURLSessionDataTask *vs_dataTaskWithRequest(id self, SEL _cmd, NSURLRequest *request) {
+    NSURLRequest *req = VSBypassCacheRequestIfNeeded(request);
+    return ((NSURLSessionDataTask *(*)(id, SEL, NSURLRequest *))orig_dataTaskWithRequest)(self, _cmd, req);
+}
+
+static NSURLSessionDataTask *vs_dataTaskWithRequestCompletion(id self, SEL _cmd, NSURLRequest *request, void (^completionHandler)(NSData *, NSURLResponse *, NSError *)) {
+    NSURLRequest *req = VSBypassCacheRequestIfNeeded(request);
+    return ((NSURLSessionDataTask *(*)(id, SEL, NSURLRequest *, void (^)(NSData *, NSURLResponse *, NSError *)))orig_dataTaskWithRequestCompletion)(self, _cmd, req, completionHandler);
+}
+
+static void VSInstallURLSessionCacheBypass(void) {
+    Class cls = [NSURLSession class];
+    Method m1 = class_getInstanceMethod(cls, @selector(dataTaskWithRequest:));
+    if (m1) {
+        orig_dataTaskWithRequest = method_setImplementation(m1, (IMP)vs_dataTaskWithRequest);
+    }
+    Method m2 = class_getInstanceMethod(cls, @selector(dataTaskWithRequest:completionHandler:));
+    if (m2) {
+        orig_dataTaskWithRequestCompletion = method_setImplementation(m2, (IMP)vs_dataTaskWithRequestCompletion);
+    }
+}
 
 @interface VSToolsManager : NSObject <AVSpeechSynthesizerDelegate>
 @property (nonatomic, strong) UIButton *floatingBtn;
@@ -119,18 +156,17 @@
     }
 }
 
-- (void)clearCacheAndRestart:(BOOL)shouldExit {
+- (void)flushCacheAndRefreshUI:(void (^)(void))done {
     [[NSURLCache sharedURLCache] removeAllCachedResponses];
     NSSet *cacheTypes = [NSSet setWithArray:@[WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeDiskCache]];
     [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:cacheTypes
                                                modifiedSince:[NSDate distantPast]
                                            completionHandler:^{
-        if (shouldExit) {
-            [[NSUserDefaults standardUserDefaults] synchronize];
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                exit(0);
-            });
-        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidReceiveMemoryWarningNotification
+                                                                object:[UIApplication sharedApplication]];
+            if (done) done();
+        });
     }];
 }
 
@@ -234,7 +270,7 @@
     if (!top) return;
 
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"VietSource Tools"
-                                                                   message:@"Tiện ích nhanh cho Paperback"
+                                                                   message:@"Đã tự động chặn cache GitHub Pages (kéo Refresh là nhận update ngay)"
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
 
     if (self.synthesizer.isSpeaking) {
@@ -264,13 +300,10 @@
         [self showToast:[NSString stringWithFormat:@"Đã đổi tốc độ TTS (rate = %.2f)", self.speechRate]];
     }]];
 
-    [sheet addAction:[UIAlertAction actionWithTitle:@"🧹 Xóa Cache Network (Giữ Cookie)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [self clearCacheAndRestart:NO];
-        [self showToast:@"Đã xóa cache URLSession & WebView (giữ nguyên Cloudflare cookies)."];
-    }]];
-
-    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Xóa Cache & Thoát Nhanh App" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
-        [self clearCacheAndRestart:YES];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Flush Cache & Làm Mới App (Không cần tắt)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self flushCacheAndRefreshUI:^{
+            [self showToast:@"Đã xóa sạch cache & làm mới bộ nhớ (giữ Cloudflare cookies). Kéo Refresh ở External Sources để Update All ngay!"];
+        }];
     }]];
 
     [sheet addAction:[UIAlertAction actionWithTitle:@"Ẩn nút nổi (Chạm 3 ngón để mở lại)" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
@@ -288,6 +321,7 @@
 
 __attribute__((constructor))
 static void VietSourceToolsEntry(void) {
+    VSInstallURLSessionCacheBypass();
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                       object:nil
                                                        queue:[NSOperationQueue mainQueue]
