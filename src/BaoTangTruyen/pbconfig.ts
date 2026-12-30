@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.7',
+    version: '1.0.8',
     name: 'BaoTangTruyen',
     icon: 'icon.png',
     description: 'Extension đọc truyện tranh Manga, Manhwa, Manhua, Comic từ baotangtruyen.vip',

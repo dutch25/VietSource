@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.8',
+    version: '1.0.9',
     name: 'AllPornComic',
     icon: 'icon.png',
     description: 'Extension for AllPornComic (allporncomic.com) - Adult Comics, 3D, Hentai & Manhwa',

@@ -212,16 +212,18 @@ class VinaHentaiExtension {
         const sort = sortingOption?.id ? `&sort=${encodeURIComponent(sortingOption.id)}` : '';
 
         let url: string;
+        const kw = query.title?.trim() ?? '';
         if (inc.length > 0 || exc.length > 0) {
-            if (inc.length === 1 && exc.length === 0 && !query.title?.trim() && !sort) {
+            if (inc.length === 1 && exc.length === 0 && !kw && !sort) {
                 url = inc[0].startsWith('author:')
                     ? `${baseUrl}/tac-gia/${inc[0].replace('author:', '')}?page=${page}`
-                    : `${baseUrl}/the-loai/${inc[0]}?page=${page}`;
+                    : `${baseUrl}/genres/${inc[0]}?page=${page}`;
             } else {
-                url = `${baseUrl}/tim-kiem/nang-cao?apply=1&includeGenres=${encodeURIComponent(inc.join(','))}&excludeGenres=${encodeURIComponent(exc.join(','))}&page=${page}${sort}`;
+                const qParam = kw ? `&q=${encodeURIComponent(kw)}` : '';
+                url = `${baseUrl}/search/advanced?apply=1&includeGenres=${encodeURIComponent(inc.join(','))}&excludeGenres=${encodeURIComponent(exc.join(','))}${qParam}&page=${page}${sort}`;
             }
-        } else if (query.title?.trim()) {
-            url = `${baseUrl}/tim-kiem?q=${encodeURIComponent(query.title.trim())}&page=${page}`;
+        } else if (kw) {
+            url = `${baseUrl}/tim-kiem?q=${encodeURIComponent(kw)}&page=${page}`;
         } else {
             url = `${baseUrl}/danh-sach?page=${page}${sort}`;
         }

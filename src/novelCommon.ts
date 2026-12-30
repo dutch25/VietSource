@@ -1,8 +1,9 @@
 import {
     ContentRating, DiscoverSectionType, Form, Section, SelectRow, type Chapter, type ChapterDetails, type DiscoverSection,
-    type DiscoverSectionItem, type FormSectionElement, type Metadata, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
+    type DiscoverSectionItem, type FormSectionElement, type Metadata, type PagedResults, type SearchFilter, type SearchQuery, type SearchResultItem, type SourceManga,
 } from '@paperback/types';
 import { parse } from 'parse5';
+import { normalize09SearchQuery } from './native09Common';
 import { novelCardImage, novelImageUrl } from './novelImages';
 
 interface Node {
@@ -82,6 +83,18 @@ export class GenreSearchForm extends Form {
     getSearchQueryMetadata(): Metadata {
         return this.selected[0] ? { genre: this.selected[0] } : {};
     }
+    to09SearchFilters(): SearchFilter[] {
+        if (this.genres.length === 0) return [];
+        return [
+            {
+                type: 'dropdown',
+                id: 'genre',
+                title: 'Thể Loại',
+                options: [{ id: '', value: 'Tất cả' }, ...this.genres.map(g => ({ id: g.id, value: g.title }))],
+                value: this.selected[0] ?? '',
+            },
+        ];
+    }
 }
 
 const CATEGORY_SECTIONS: Record<'xalo' | 'hh', [string, string][]> = {
@@ -96,11 +109,16 @@ const CATEGORY_SECTIONS: Record<'xalo' | 'hh', [string, string][]> = {
 // Expose every required selector directly to the Paperback JavaScript bridge.
 export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'getDiscoverSections' |
     'getDiscoverSectionItems' | 'getSearchResults' | 'getMangaDetails' | 'getChapters' | 'getChapterDetails'>>(source: T) {
+    const rec = source as unknown as Record<string, unknown>;
+    const hasAdv = typeof rec.getAdvancedSearchForm === 'function';
+    const hasFilters = typeof rec.getSearchFilters === 'function' || hasAdv;
     return {
         initialise: source.initialise.bind(source),
         getDiscoverSections: source.getDiscoverSections.bind(source),
         getDiscoverSectionItems: source.getDiscoverSectionItems.bind(source),
-        getSearchResults: source.getSearchResults.bind(source),
+        async getSearchResults(query: any, metadata?: unknown, sortingOption?: any): Promise<PagedResults<SearchResultItem>> {
+            return source.getSearchResults(normalize09SearchQuery(query), metadata, sortingOption);
+        },
         getMangaDetails: source.getMangaDetails.bind(source),
         getChapters: source.getChapters.bind(source),
         getChapterDetails: source.getChapterDetails.bind(source),
@@ -108,6 +126,18 @@ export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'ge
             const section = (await source.getDiscoverSections()).find(s => s.id === id);
             return section ? source.getDiscoverSectionItems(section, metadata) : { items: [] };
         },
+        ...(hasFilters
+            ? {
+                async getSearchFilters(): Promise<SearchFilter[]> {
+                    if (typeof rec.getSearchFilters === 'function') {
+                        return (source as unknown as { getSearchFilters: () => Promise<SearchFilter[]> }).getSearchFilters();
+                    }
+                    const form = await (source as unknown as { getAdvancedSearchForm: (q: unknown) => Promise<GenreSearchForm> })
+                        .getAdvancedSearchForm({ title: '', filters: [] });
+                    return form && typeof form.to09SearchFilters === 'function' ? form.to09SearchFilters() : [];
+                },
+            }
+            : {}),
         ...(typeof (source as unknown as Record<string, unknown>).getSortingOptions === 'function'
             ? {
                 getSortingOptions: (

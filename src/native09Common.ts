@@ -10,6 +10,7 @@ import {
     type FormSectionElement,
     type Metadata,
     type PagedResults,
+    type SearchFilter,
     type SearchResultItem,
     type SourceManga,
     type TagSection,
@@ -214,6 +215,41 @@ export class AdvancedFilterForm extends Form {
         }
         return meta;
     }
+
+    to09SearchFilters(): SearchFilter[] {
+        const hasExclude = this.groups.some(g => g.id === 'exclude');
+        const filters: SearchFilter[] = [];
+        for (const group of this.groups) {
+            if (group.id === 'exclude') continue;
+            const options = group.items.map(i => ({ id: i.id, value: i.title }));
+            if (group.id === 'status' || (group.maxItemCount ?? 1) <= 1 && group.id !== 'genres') {
+                filters.push({
+                    type: 'dropdown',
+                    id: group.id,
+                    title: group.title,
+                    options: [{ id: '', value: 'Tất cả' }, ...options],
+                    value: this.selected[group.id]?.[0] ?? '',
+                });
+            } else {
+                const initValue: Record<string, 'included' | 'excluded'> = {};
+                for (const id of this.selected[group.id] ?? []) initValue[id] = 'included';
+                if (group.id === 'genres' && hasExclude) {
+                    for (const id of this.selected['exclude'] ?? []) initValue[id] = 'excluded';
+                }
+                filters.push({
+                    type: 'multiselect',
+                    id: group.id,
+                    title: group.title,
+                    options,
+                    value: initValue,
+                    allowExclusion: group.id === 'genres' && hasExclude,
+                    allowEmptySelection: true,
+                    maximum: group.maxItemCount,
+                });
+            }
+        }
+        return filters;
+    }
 }
 
 export function installLegacyAppShim(): void {
@@ -338,6 +374,39 @@ export function to09Chapters(legacyChapters: any[], sourceManga: SourceManga): C
     }));
 }
 
+export function normalize09SearchQuery(query: any): any {
+    const meta: Record<string, unknown> = {
+        ...(query?.metadata && typeof query.metadata === 'object' ? query.metadata : {}),
+    };
+    const filters = Array.isArray(query?.filters) ? query.filters : [];
+    for (const f of filters) {
+        if (!f || !f.id) continue;
+        if (typeof f.value === 'string') {
+            if (f.value) {
+                meta[f.id] = f.id === 'status' ? [f.value] : [f.value];
+                if (f.id === 'genre' || f.id === 'genres') meta.genre = f.value;
+            }
+        } else if (f.value && typeof f.value === 'object' && !Array.isArray(f.value)) {
+            const inc: string[] = [];
+            const exc: string[] = [];
+            for (const [k, state] of Object.entries(f.value)) {
+                if (state === 'included') inc.push(k);
+                else if (state === 'excluded') exc.push(k);
+            }
+            if (inc.length > 0) {
+                meta[f.id] = inc;
+                if (f.id === 'genres' && inc.length === 1) meta.genre = inc[0];
+            }
+            if (exc.length > 0) meta.exclude = exc;
+        }
+    }
+    return {
+        ...(query ?? {}),
+        filters,
+        metadata: meta,
+    };
+}
+
 export function expose09Extension<T extends {
     initialise(): Promise<void>;
     getDiscoverSections(): Promise<any[]>;
@@ -347,16 +416,20 @@ export function expose09Extension<T extends {
     getChapters(sourceManga: SourceManga): Promise<Chapter[]>;
     getChapterDetails(chapter: Chapter): Promise<any>;
     getSortingOptions?(query: any): Promise<any[]>;
+    getSearchFilters?(): Promise<SearchFilter[]>;
     getAdvancedSearchForm?(query: any): Promise<Form>;
     getSettingsForm?(): Promise<Form>;
     cloudflareBypassCompleted?(request: any, cookies: any[], localStorage: Record<string, string>): Promise<void>;
     saveCloudflareBypassCookies?(cookies: any[]): Promise<void>;
 }>(ext: T) {
+    const hasFilters = typeof ext.getSearchFilters === 'function' || typeof ext.getAdvancedSearchForm === 'function';
     return {
         initialise: ext.initialise.bind(ext),
         getDiscoverSections: ext.getDiscoverSections.bind(ext),
         getDiscoverSectionItems: ext.getDiscoverSectionItems.bind(ext),
-        getSearchResults: ext.getSearchResults.bind(ext),
+        async getSearchResults(query: any, metadata?: unknown, sortingOption?: any): Promise<PagedResults<SearchResultItem>> {
+            return ext.getSearchResults(normalize09SearchQuery(query), metadata, sortingOption);
+        },
         getMangaDetails: ext.getMangaDetails.bind(ext),
         getChapters: ext.getChapters.bind(ext),
         getChapterDetails: ext.getChapterDetails.bind(ext),
@@ -364,6 +437,20 @@ export function expose09Extension<T extends {
             const section = (await ext.getDiscoverSections()).find(s => s.id === id);
             return section ? ext.getDiscoverSectionItems(section, metadata) : { items: [] };
         },
+        ...(hasFilters
+            ? {
+                async getSearchFilters(): Promise<SearchFilter[]> {
+                    if (typeof ext.getSearchFilters === 'function') {
+                        return ext.getSearchFilters();
+                    }
+                    const form = await ext.getAdvancedSearchForm!({ title: '', filters: [] });
+                    if (form && typeof (form as AdvancedFilterForm).to09SearchFilters === 'function') {
+                        return (form as AdvancedFilterForm).to09SearchFilters();
+                    }
+                    return [];
+                },
+            }
+            : {}),
         ...(typeof ext.getSortingOptions === 'function' ? { getSortingOptions: ext.getSortingOptions.bind(ext) } : {}),
         ...(typeof ext.getAdvancedSearchForm === 'function' ? { getAdvancedSearchForm: ext.getAdvancedSearchForm.bind(ext) } : {}),
         ...(typeof ext.getSettingsForm === 'function' ? { getSettingsForm: ext.getSettingsForm.bind(ext) } : {}),

@@ -107,17 +107,21 @@ async function fetchRaw(url: string, opts?: { method?: 'GET' | 'POST'; headers?:
 
 async function ensureGenres(): Promise<{ id: string; title: string }[]> {
     if (cachedGenres.length > 0) return cachedGenres;
-    const domain = getStoredBaseUrl(DEFAULT_BASE_URL) + '/';
-    const { text } = await fetchRaw(`${domain}api/category`);
-    const tagSections = parser.parseTags(JSON.parse(text)) as any[];
-    const items: { id: string; title: string }[] = [];
-    for (const sec of tagSections) {
-        for (const t of sec.tags ?? []) {
-            if (t.id && t.label) items.push({ id: String(t.id), title: String(t.label) });
+    try {
+        const domain = getStoredBaseUrl(DEFAULT_BASE_URL) + '/';
+        const { text } = await fetchRaw(`${domain}api/category`);
+        const tagSections = parser.parseTags(JSON.parse(text)) as any[];
+        const items: { id: string; title: string }[] = [];
+        for (const sec of tagSections) {
+            for (const t of sec.tags ?? []) {
+                if (t.id && t.label) items.push({ id: String(t.id), title: String(t.label) });
+            }
         }
+        cachedGenres = items;
+        return items;
+    } catch {
+        return cachedGenres;
     }
-    cachedGenres = items;
-    return items;
 }
 
 class GocTruyenTranhExtension {

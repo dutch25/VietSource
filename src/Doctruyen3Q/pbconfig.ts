@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.5',
+    version: '1.0.6',
     name: 'Doctruyen3Q',
     icon: 'icon.png',
     description: 'Extension that pulls manga from Doctruyen3Q',
