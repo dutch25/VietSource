@@ -438,18 +438,22 @@ export class NovelSource {
         for (let page = 1; page <= last; page++) {
             const suffix = page === 1 ? '' : this.site.kind === 'xalo' ? '?P=' + page : '?tc=' + page;
             const root = await this.page(path + suffix);
-            if (this.site.kind === 'yy') {
+            if (this.site.kind === 'yy' || this.site.kind === 'hh') {
                 const pattern = path.replace(/\/$/, '') + '/chuong-';
                 let max = 0;
                 for (const a of find(root, n => n.tagName === 'a')) {
-                    const link = this.local(attr(a, 'href'));
+                    const link = this.local(attr(a, 'href')).replace(/\/$/, '');
                     if (!link.startsWith(pattern)) continue;
                     const n = Number(link.slice(pattern.length));
                     if (Number.isInteger(n) && n > max && n <= 30000) max = n;
                 }
-                // The detail page exposes the latest numbered chapter.
-                for (let n = 1; n <= max; n++) add(pattern + n, 'Chương ' + n, n);
-                break;
+                // For TruyenYY and TruyenHH, page 1 exposes "Chương mới nhất" (/chuong-N/).
+                // When chapters are numbered sequentially, generate 1..max in 1 request to avoid 429.
+                if (this.site.kind === 'yy' || max > 50) {
+                    const trailingSlash = this.site.kind === 'hh' ? '/' : '';
+                    for (let n = 1; n <= max; n++) add(pattern + n + trailingSlash, 'Chương ' + n, n);
+                    break;
+                }
             }
             const list = find(root, n => hasClass(n, this.site.kind === 'xalo' ? 'chap-item' : 'chuong-row'));
             for (const row of list) for (const a of find(row, n => n.tagName === 'a')) {
