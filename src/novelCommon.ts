@@ -202,8 +202,14 @@ export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'ge
 }
 
 export class NovelSource {
+    private reqQueue: Promise<void> = Promise.resolve();
+    private cachedUa = '';
+    private readonly pageCache = new Map<string, { ts: number; node: Node }>();
+
     constructor(private readonly site: NovelSite) {}
-    async initialise(): Promise<void> {}
+    async initialise(): Promise<void> {
+        try { this.cachedUa = await Application.getDefaultUserAgent(); } catch {}
+    }
 
     private local(value: string): string {
         const raw = value.trim();
@@ -216,13 +222,51 @@ export class NovelSource {
         return this.site.base + (value.startsWith('/') ? value : '/' + value);
     }
     protected async page(path: string): Promise<Node> {
-        const request = { url: this.absolute(path), method: 'GET' as const, headers: { Referer: this.site.base + '/' } };
-        const [response, data] = await Application.scheduleRequest(request).catch(async () => {
-            await Application.sleep(1);
-            return Application.scheduleRequest(request);
+        const url = this.absolute(path);
+        const now = Date.now();
+        const hit = this.pageCache.get(url);
+        if (hit && now - hit.ts < 15000) return hit.node;
+
+        const run = this.reqQueue.then(async () => {
+            if (!this.cachedUa) {
+                try { this.cachedUa = await Application.getDefaultUserAgent(); } catch {}
+            }
+            const request = {
+                url,
+                method: 'GET' as const,
+                headers: {
+                    Referer: this.site.base + '/',
+                    ...(this.cachedUa ? { 'User-Agent': this.cachedUa } : {}),
+                },
+            };
+
+            let response: { status: number; headers?: Record<string, string> } | undefined;
+            let data: ArrayBuffer | undefined;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    [response, data] = await Application.scheduleRequest(request);
+                } catch {
+                    await Application.sleep(1 + attempt);
+                    continue;
+                }
+                if (response.status === 429 || response.status === 503) {
+                    const ra = Number(response.headers?.['retry-after'] ?? response.headers?.['Retry-After']);
+                    const waitSec = !isNaN(ra) && ra > 0 && ra <= 10 ? ra : 1.5 * (attempt + 1);
+                    await Application.sleep(waitSec);
+                    continue;
+                }
+                break;
+            }
+            if (!response || !data) throw new Error(this.site.id + ': Request failed');
+            if (response.status < 200 || response.status >= 300) throw new Error(this.site.id + ': HTTP ' + response.status);
+            const node = parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
+            this.pageCache.set(url, { ts: Date.now(), node });
+            await Application.sleep(0.25);
+            return node;
         });
-        if (response.status < 200 || response.status >= 300) throw new Error(this.site.id + ': HTTP ' + response.status);
-        return parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
+
+        this.reqQueue = run.then(() => undefined, () => undefined);
+        return run;
     }
     private isStory(path: string): boolean {
         return this.site.kind === 'xalo' ? /^\/[^/]+-0\.html$/.test(path) : /^\/truyen\/[^/]+\/?$/.test(path);
