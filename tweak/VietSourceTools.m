@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <AVFoundation/AVFoundation.h>
+#include <stdlib.h>
 
 @interface VSToolsManager : NSObject <AVSpeechSynthesizerDelegate>
 @property (nonatomic, strong) UIButton *floatingBtn;

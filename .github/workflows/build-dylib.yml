@@ -19,7 +19,7 @@ jobs:
         run: |
           xcrun --sdk iphoneos clang \
             -arch arm64 \
-            -mios-version-min=15.0 \
+            -miphoneos-version-min=15.0 \
             -dynamiclib \
             -fobjc-arc \
             -O2 \
