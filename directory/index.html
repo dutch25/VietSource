@@ -261,7 +261,7 @@
           <div class="subtitle" id="updatedAt">Đang tải dữ liệu trạng thái...</div>
         </div>
         <div class="nav-links">
-          <button id="refreshBtn" class="btn" type="button">↻ Refresh</button>
+          <button id="refreshBtn" class="btn" type="button">↻ Check Live</button>
           <a class="btn" href="https://github.com/dutch25/VietSource/actions/workflows/deploy.yml" target="_blank" rel="noopener">Re-check (Actions)</a>
           <a class="btn" href="../">Paperback Repo (0.9)</a>
           <a class="btn btn-primary" href="paperback://addRepo?displayName=VietSource%200.9&url=https://dutch25.github.io/VietSource/0.9/stable">+ Add Repo</a>
@@ -346,6 +346,13 @@
               const statusClass = `st-${s.status === 'unknown' ? 'down' : s.status}`;
               const statusLabel = STATUS_LABELS[s.status] || s.status;
               const ping = s.latencyMs ? ` · ${s.latencyMs}ms` : '';
+              const liveText = s.clientStatus === 'checking'
+                ? ' · Đang ping...'
+                : s.clientStatus === 'reachable'
+                  ? ` · Mạng bạn: OK (${s.clientPingMs}ms)`
+                  : s.clientStatus === 'blocked'
+                    ? ' · Mạng bạn: Bị chặn/Timeout'
+                    : '';
 
               return `
                 <div class="row">
@@ -353,7 +360,7 @@
                     <img class="icon" src="../0.9/stable/${esc(s.id)}/icon.png" alt="" onerror="this.style.visibility='hidden'" />
                     <div class="name-wrap">
                       <div class="name">${esc(s.name)} <span style="font-weight:400;color:var(--muted);font-size:11px;">v${esc(s.version)}</span></div>
-                      <div class="meta">${esc((s.language || 'vi').toUpperCase())} · ${esc(s.note)}${esc(ping)}</div>
+                      <div class="meta">${esc((s.language || 'vi').toUpperCase())} · ${esc(s.note)}${esc(ping)}${esc(liveText)}</div>
                     </div>
                   </div>
                   <div class="url-col">${urlHtml}</div>
@@ -404,12 +411,83 @@
         } catch {}
       });
 
-      async function init() {
-        const refreshBtn = document.getElementById('refreshBtn');
-        if (refreshBtn) {
-          refreshBtn.disabled = true;
-          refreshBtn.textContent = 'Đang tải...';
+      let isChecking = false;
+      let cooldownUntil = 0;
+
+      function updateStatsBar() {
+        if (!state.data) return;
+        const sum = state.data.summary || {};
+        const sources = state.data.sources || [];
+        const liveOk = sources.filter((s) => s.clientStatus === 'reachable').length;
+        const liveBlocked = sources.filter((s) => s.clientStatus === 'blocked').length;
+        const livePill = liveOk + liveBlocked > 0
+          ? `<span class="stat-pill">Mạng bạn: <strong>${liveOk} OK</strong> / <strong>${liveBlocked} chặn</strong></span>`
+          : '';
+        document.getElementById('stats').innerHTML = `
+          <span class="stat-pill">Online: <strong>${sum.online || 0}</strong></span>
+          <span class="stat-pill">Redirected: <strong>${sum.redirected || 0}</strong></span>
+          <span class="stat-pill">Cloudflare: <strong>${sum.cloudflare || 0}</strong></span>
+          <span class="stat-pill">Down/Timeout: <strong>${sum.down || 0}</strong></span>
+          ${livePill}
+        `;
+      }
+
+      async function probeFromBrowser(url) {
+        const start = performance.now();
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
+        try {
+          await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+          return { ok: true, ms: Math.round(performance.now() - start) };
+        } catch {
+          return { ok: false, ms: Math.round(performance.now() - start) };
+        } finally {
+          clearTimeout(timer);
         }
+      }
+
+      async function runLiveCheck() {
+        const refreshBtn = document.getElementById('refreshBtn');
+        if (!state.data || isChecking) return;
+        const now = Date.now();
+        if (now < cooldownUntil) {
+          const sec = Math.ceil((cooldownUntil - now) / 1000);
+          if (refreshBtn) refreshBtn.textContent = `Chờ ${sec}s...`;
+          return;
+        }
+
+        isChecking = true;
+        const sources = state.data.sources || [];
+        let done = 0;
+        for (const s of sources) s.clientStatus = 'checking';
+        render();
+
+        let idx = 0;
+        const worker = async () => {
+          while (idx < sources.length) {
+            const s = sources[idx++];
+            const target = (s.status === 'redirected' && s.finalUrl) ? s.finalUrl : s.baseUrl;
+            if (!target) {
+              s.clientStatus = 'blocked';
+            } else {
+              const res = await probeFromBrowser(target);
+              s.clientStatus = res.ok ? 'reachable' : 'blocked';
+              s.clientPingMs = res.ms;
+            }
+            done++;
+            if (refreshBtn) refreshBtn.textContent = `Đang check ${done}/${sources.length}...`;
+            updateStatsBar();
+            render();
+          }
+        };
+
+        await Promise.all(Array.from({ length: 6 }, () => worker()));
+        isChecking = false;
+        cooldownUntil = Date.now() + 10000;
+        if (refreshBtn) refreshBtn.textContent = '↻ Check Live';
+      }
+
+      async function init() {
         try {
           const res = await fetch('./status.json?t=' + Date.now(), { cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -417,27 +495,16 @@
           state.data = data;
 
           const dt = new Date(data.generatedAt);
-          document.getElementById('updatedAt').textContent = `Cập nhật lần cuối: ${dt.toLocaleString('vi-VN')} · Tổng ${data.total} nguồn`;
+          document.getElementById('updatedAt').textContent = `Server check: ${dt.toLocaleString('vi-VN')} · Tổng ${data.total} nguồn`;
 
-          const sum = data.summary || {};
-          document.getElementById('stats').innerHTML = `
-            <span class="stat-pill">Online: <strong>${sum.online || 0}</strong></span>
-            <span class="stat-pill">Redirected: <strong>${sum.redirected || 0}</strong></span>
-            <span class="stat-pill">Cloudflare: <strong>${sum.cloudflare || 0}</strong></span>
-            <span class="stat-pill">Down/Timeout: <strong>${sum.down || 0}</strong></span>
-          `;
+          updateStatsBar();
           render();
         } catch (err) {
           document.getElementById('updatedAt').textContent = 'Không thể tải status.json: ' + err.message;
-        } finally {
-          if (refreshBtn) {
-            refreshBtn.disabled = false;
-            refreshBtn.textContent = '↻ Refresh';
-          }
         }
       }
 
-      document.getElementById('refreshBtn')?.addEventListener('click', init);
+      document.getElementById('refreshBtn')?.addEventListener('click', runLiveCheck);
       init();
     </script>
   </body>
