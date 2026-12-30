@@ -17,8 +17,17 @@ jobs:
 
       - name: Compile VietSourceTools.dylib (arm64)
         run: |
+          if ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
+            XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | head -n 1)
+            if [ -n "$XCODE_APP" ]; then
+              sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+            fi
+          fi
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "Using iOS SDK: $SDK_PATH"
           xcrun --sdk iphoneos clang \
             -arch arm64 \
+            -isysroot "$SDK_PATH" \
             -miphoneos-version-min=15.0 \
             -dynamiclib \
             -fobjc-arc \

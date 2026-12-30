@@ -43,6 +43,7 @@
 }
 
 - (UIViewController *)topViewControllerFrom:(UIViewController *)root {
+    if (!root) return nil;
     while (root.presentedViewController) {
         root = root.presentedViewController;
     }
