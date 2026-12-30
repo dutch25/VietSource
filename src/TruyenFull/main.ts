@@ -141,6 +141,12 @@ class TruyenFullInterceptor extends PaperbackInterceptor {
     }
 }
 
+const GENRES: [string, string][] = [
+    ['Tiên Hiệp', 'tien-hiep'], ['Huyền Huyễn', 'huyen-huyen'], ['Ngôn Tình', 'ngon-tinh'],
+    ['Kiếm Hiệp', 'kiem-hiep'], ['Đô Thị', 'do-thi'], ['Hệ Thống', 'he-thong'],
+    ['Xuyên Không', 'xuyen-khong'], ['Cổ Đại', 'co-dai'],
+];
+
 class TruyenFullExtension {
     private readonly interceptor = new TruyenFullInterceptor();
 
@@ -148,20 +154,46 @@ class TruyenFullExtension {
         this.interceptor.registerInterceptor();
     }
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return SECTIONS.map(({ id, title }) => ({ id, title, type: DiscoverSectionType.simpleCarousel }));
+        return [
+            ...SECTIONS.map(({ id, title }) => ({
+                id,
+                title,
+                type: id === 'adaptations'
+                    ? DiscoverSectionType.prominentCarousel
+                    : id === 'hot'
+                        ? DiscoverSectionType.featured
+                        : DiscoverSectionType.simpleCarousel,
+            })),
+            { id: 'genres', title: 'Thể Loại', type: DiscoverSectionType.genres },
+        ];
     }
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
+        if (section.id === 'genres') {
+            return {
+                items: GENRES.map(([name, slug]) => ({
+                    type: 'genresCarouselItem' as const,
+                    name,
+                    searchQuery: { title: '', metadata: { genre: slug } },
+                })),
+            };
+        }
         const entry = SECTIONS.find(s => s.id === section.id);
         if (!entry) return { items: [] };
         if (entry.id === 'adaptations') return { items: ADAPTATIONS.map(([path, title]) => ({
-            type: 'simpleCarouselItem' as const, mangaId: path, title, imageUrl: preview(path),
+            type: 'prominentCarouselItem' as const, mangaId: path, title, imageUrl: preview(path),
         })) };
         const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
         const root = await page(entry.path + (number > 1 ? 'trang-' + number + '/' : ''));
-        const items = cards(root).map(item => ({
-            type: 'simpleCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
-            ...(item.subtitle ? { subtitle: item.subtitle } : {}),
-        } as DiscoverSectionItem));
+        const isFeatured = entry.id === 'hot';
+        const items = cards(root).map(item => isFeatured
+            ? {
+                type: 'featuredCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
+                ...(item.subtitle ? { supertitle: item.subtitle } : {}),
+            } as DiscoverSectionItem
+            : {
+                type: 'simpleCarouselItem', mangaId: item.mangaId, title: item.title, imageUrl: item.imageUrl,
+                ...(item.subtitle ? { subtitle: item.subtitle } : {}),
+            } as DiscoverSectionItem);
         const next = find(root, n => n.tagName === 'a' &&
             attr(n, 'href').includes(entry.path + 'trang-' + (number + 1) + '/')).length > 0;
         return next && items.length ? { items, metadata: number + 1 } : { items };
@@ -170,12 +202,31 @@ class TruyenFullExtension {
         const section = (await this.getDiscoverSections()).find(s => s.id === id);
         return section ? this.getDiscoverSectionItems(section, metadata) : { items: [] };
     }
-    async getSearchResults(query: SearchQuery, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
+    async getSortingOptions(): Promise<{ id: string; label: string }[]> {
+        return [
+            { id: 'default', label: 'Mặc định' },
+            { id: 'hot', label: 'Truyện Hot' },
+            { id: 'full', label: 'Hoàn thành' },
+        ];
+    }
+    async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata: unknown, sortingOption?: { id: string }): Promise<PagedResults<SearchResultItem>> {
         const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
-        const root = await page('/tim-kiem/?tukhoa=' + encodeURIComponent(query.title || '') + (number > 1 ? '&page=' + number : ''));
+        const genre = typeof query.metadata?.genre === 'string' ? query.metadata.genre : '';
+        let path: string;
+        if (genre && !query.title?.trim()) {
+            path = `/the-loai/${genre}/${number > 1 ? 'trang-' + number + '/' : ''}`;
+        } else if (!query.title?.trim() && sortingOption?.id === 'hot') {
+            path = `/danh-sach/truyen-hot/${number > 1 ? 'trang-' + number + '/' : ''}`;
+        } else if (!query.title?.trim() && sortingOption?.id === 'full') {
+            path = `/danh-sach/truyen-full/${number > 1 ? 'trang-' + number + '/' : ''}`;
+        } else {
+            path = '/tim-kiem/?tukhoa=' + encodeURIComponent(query.title || '') + (number > 1 ? '&page=' + number : '');
+        }
+        const root = await page(path);
         const items = cards(root);
         const next = find(root, n => n.tagName === 'a' && (attr(n, 'rel') === 'next' ||
-            /(?:^|\s)next(?:\s|$)/.test(attr(n, 'class')))).length;
+            /(?:^|\s)next(?:\s|$)/.test(attr(n, 'class')) ||
+            (genre && attr(n, 'href').includes(`/the-loai/${genre}/trang-${number + 1}/`)))).length;
         return next && items.length ? { items, metadata: number + 1 } : { items };
     }
     async getMangaDetails(id: string): Promise<SourceManga> {

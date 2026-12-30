@@ -50,7 +50,13 @@ for (const [id, base, home, story, chapter, search, path] of cases) {
         cards.push(...(await source.getDiscoverSectionItems(section)).items);
     }
     assert(cards.length, id + ' no cards');
-    for (const card of cards) assert(['http:', 'https:'].includes(new URL(card.imageUrl).protocol));
+    for (const card of cards) {
+        if (card.type === 'genresCarouselItem') {
+            assert(card.name && card.searchQuery, id + ' invalid genre item');
+        } else {
+            assert(['http:', 'https:'].includes(new URL(card.imageUrl).protocol));
+        }
+    }
     if (search) {
         const results = await source.getSearchResults({ title: 'test' }, undefined);
         assert(results.items.length, id + ' no search results');

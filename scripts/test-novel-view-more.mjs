@@ -28,7 +28,7 @@ for (const id of ['TruyenFull', 'TruyenYY', 'TruyenHH', 'XaLoSach']) {
         assert(Object.hasOwn(source, selector) && typeof source[selector] === 'function', id + ' ' + selector);
     }
     for (const section of await source.getDiscoverSections()) {
-        if (section.id === 'adaptations') continue;
+        if (section.id === 'adaptations' || section.id === 'genres') continue;
         const first = await source.getDiscoverSectionItems(section);
         assert(first.items.length && first.metadata, id + ' ' + section.title + ' missing next page');
         const second = await source.getDiscoverSectionItems(section, first.metadata);

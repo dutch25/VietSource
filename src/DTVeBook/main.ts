@@ -313,6 +313,10 @@ class DTVeBookExtension {
     async getDiscoverSections(): Promise<DiscoverSection[]> {
         const html = await fetchHtml(BASE + '/');
         const $ = cheerio.load(html);
+        const DTV_GENRES = [
+            'Tiên Hiệp', 'Kiếm Hiệp', 'Huyền Huyễn', 'Ngôn Tình',
+            'Trinh Thám', 'Kinh Dị', 'Văn Học', 'Tâm Lý - Kỹ Năng',
+        ];
         const sections: DiscoverSection[] = [];
 
         $('div.khoi').each((idx, khoi) => {
@@ -320,19 +324,28 @@ class DTVeBookExtension {
             const title = titleAnchor.text().trim() || $(khoi).find('> div.tieu_de').text().trim();
             const href = titleAnchor.attr('href');
             const id = String(idx);
-            const items = parseCards($, khoi).map(x => ({
-                type: 'simpleCarouselItem' as const,
-                mangaId: x.mangaId,
-                title: x.title,
-                imageUrl: x.imageUrl,
-                ...(x.subtitle ? { subtitle: x.subtitle } : {}),
-            }));
+            const isFeatured = idx === 0;
+            const items: DiscoverSectionItem[] = parseCards($, khoi).map(x => isFeatured
+                ? {
+                    type: 'featuredCarouselItem' as const,
+                    mangaId: x.mangaId,
+                    title: x.title,
+                    imageUrl: x.imageUrl,
+                    ...(x.subtitle ? { supertitle: x.subtitle } : {}),
+                }
+                : {
+                    type: 'simpleCarouselItem' as const,
+                    mangaId: x.mangaId,
+                    title: x.title,
+                    imageUrl: x.imageUrl,
+                    ...(x.subtitle ? { subtitle: x.subtitle } : {}),
+                });
 
             if (title && items.length > 0) {
                 sections.push({
                     id,
                     title,
-                    type: DiscoverSectionType.simpleCarousel,
+                    type: isFeatured ? DiscoverSectionType.featured : DiscoverSectionType.simpleCarousel,
                 });
                 sectionItemsCache.set(id, items);
                 if (href) {
@@ -340,6 +353,13 @@ class DTVeBookExtension {
                 }
             }
         });
+
+        sections.push({ id: 'genres', title: 'Thể Loại', type: DiscoverSectionType.genres });
+        sectionItemsCache.set('genres', DTV_GENRES.map(name => ({
+            type: 'genresCarouselItem' as const,
+            name,
+            searchQuery: { title: '', metadata: { genre: name } },
+        })));
 
         return sections;
     }
@@ -374,9 +394,11 @@ class DTVeBookExtension {
             : { items };
     }
 
-    async getSearchResults(query: SearchQuery, metadata?: unknown): Promise<PagedResults<SearchResultItem>> {
+    async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata?: unknown): Promise<PagedResults<SearchResultItem>> {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
-        const kw = encodeURIComponent(query.title?.trim() || '');
+        const genre = typeof query.metadata?.genre === 'string' ? query.metadata.genre : '';
+        const rawKeyword = query.title?.trim() || genre;
+        const kw = encodeURIComponent(rawKeyword);
         const url = page === 1
             ? `${BASE}/tim-kiem.html?keyword=${kw}`
             : `${BASE}/tim-kiem/${kw}/${page}.html`;

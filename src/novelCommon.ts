@@ -68,6 +68,22 @@ export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'ge
             const section = (await source.getDiscoverSections()).find(s => s.id === id);
             return section ? source.getDiscoverSectionItems(section, metadata) : { items: [] };
         },
+        ...(typeof (source as unknown as Record<string, unknown>).getSortingOptions === 'function'
+            ? {
+                getSortingOptions: (
+                    (source as unknown as { getSortingOptions: (...args: unknown[]) => unknown })
+                        .getSortingOptions.bind(source)
+                ),
+            }
+            : {}),
+        ...(typeof (source as unknown as Record<string, unknown>).getAdvancedSearchForm === 'function'
+            ? {
+                getAdvancedSearchForm: (
+                    (source as unknown as { getAdvancedSearchForm: (...args: unknown[]) => unknown })
+                        .getAdvancedSearchForm.bind(source)
+                ),
+            }
+            : {}),
         ...(typeof (source as unknown as Record<string, unknown>).cloudflareBypassCompleted === 'function'
             ? {
                 cloudflareBypassCompleted: (
@@ -148,13 +164,28 @@ export class NovelSource {
         return Array.from(items.values());
     }
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        const sections = this.site.kind === 'yy' ? [] : CATEGORY_SECTIONS[this.site.kind];
-        return sections.map(([title], index) => ({
-            id: String(index), title, type: DiscoverSectionType.simpleCarousel,
-        }));
+        if (this.site.kind === 'yy') return [];
+        const sections = CATEGORY_SECTIONS[this.site.kind];
+        return [
+            ...sections.map(([title], index) => ({
+                id: String(index),
+                title,
+                type: index === 0 ? DiscoverSectionType.featured : DiscoverSectionType.simpleCarousel,
+            })),
+            { id: 'genres', title: 'Thể Loại', type: DiscoverSectionType.genres },
+        ];
     }
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         if (this.site.kind === 'yy') return { items: [] };
+        if (section.id === 'genres') {
+            return {
+                items: CATEGORY_SECTIONS[this.site.kind].map(([name, slug]) => ({
+                    type: 'genresCarouselItem' as const,
+                    name,
+                    searchQuery: { title: '', metadata: { genre: slug } },
+                })),
+            };
+        }
         const slug = CATEGORY_SECTIONS[this.site.kind][Number(section.id)]?.[1];
         if (!slug) return { items: [] };
         const number = typeof metadata === 'number' && Number.isSafeInteger(metadata) && metadata > 0 ? metadata : 1;
@@ -163,17 +194,42 @@ export class NovelSource {
             ? '/the-loai/' + (number > 1 ? 'P' + number + '/' : '') + slug + '.html?sort=2&status=0'
             : '/the-loai/' + slug + '/' + (number > 1 ? 'page/' + number + '/' : '');
         const root = await this.page(path);
-        const items = this.cards(root).map(x => ({
-            type: 'simpleCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
-            ...(x.subtitle ? { subtitle: x.subtitle } : {}),
-        }));
+        const isFeatured = section.id === '0';
+        const items: DiscoverSectionItem[] = this.cards(root).map(x => isFeatured
+            ? {
+                type: 'featuredCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
+                ...(x.subtitle ? { supertitle: x.subtitle } : {}),
+            }
+            : {
+                type: 'simpleCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
+                ...(x.subtitle ? { subtitle: x.subtitle } : {}),
+            });
         const next = xalo ? '/the-loai/P' + (number + 1) + '/' + slug + '.html'
             : '/the-loai/' + slug + '/page/' + (number + 1) + '/';
         const hasNext = find(root, n => n.tagName === 'a' && this.local(attr(n, 'href')) === next).length > 0;
         return items.length && hasNext ? { items, metadata: number + 1 } : { items };
     }
-    async getSearchResults(query: SearchQuery, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
+    async getSortingOptions(): Promise<{ id: string; label: string }[]> {
+        return this.site.kind === 'xalo'
+            ? [{ id: '2', label: 'Mới cập nhật' }, { id: '3', label: 'Xem nhiều' }]
+            : [];
+    }
+    async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata: unknown, sortingOption?: { id: string }): Promise<PagedResults<SearchResultItem>> {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
+        const genre = typeof query.metadata?.genre === 'string' ? query.metadata.genre : '';
+        if (genre && !query.title?.trim()) {
+            const xalo = this.site.kind === 'xalo';
+            const sortId = sortingOption?.id || '2';
+            const path = xalo
+                ? '/the-loai/' + (page > 1 ? 'P' + page + '/' : '') + genre + '.html?sort=' + sortId + '&status=0'
+                : '/the-loai/' + genre + '/' + (page > 1 ? 'page/' + page + '/' : '');
+            const root = await this.page(path);
+            const items = this.cards(root);
+            const nextUrl = xalo ? '/the-loai/P' + (page + 1) + '/' + genre + '.html'
+                : '/the-loai/' + genre + '/page/' + (page + 1) + '/';
+            const hasNext = find(root, n => n.tagName === 'a' && this.local(attr(n, 'href')) === nextUrl).length > 0;
+            return hasNext && items.length ? { items, metadata: page + 1 } : { items };
+        }
         const q = encodeURIComponent(query.title || '');
         const path = this.site.kind === 'xalo' ? '/' + q + '/tim-kiem.html' + (page > 1 ? '?P=' + page : '') :
             this.site.kind === 'hh' ? '/?s=' + q + '&paged=' + page : '/tim-kiem?q=' + q + '&page=' + page;

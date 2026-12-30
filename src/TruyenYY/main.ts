@@ -98,17 +98,38 @@ function findRealCover(root: Node): string {
     return '';
 }
 
+const YY_GENRES: [string, string][] = [
+    ['Tiên Hiệp', 'tien-hiep'], ['Huyền Huyễn', 'huyen-huyen'], ['Kiếm Hiệp', 'kiem-hiep'],
+    ['Đô Thị', 'do-thi'], ['Hệ Thống', 'he-thong'], ['Khoa Huyễn', 'khoa-huyen'],
+];
+
 class TruyenYYExtension extends NovelSource {
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return [{ id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.simpleCarousel },
-            ...lists.map((s, i) => ({ id: String(i), title: s.title, type: DiscoverSectionType.simpleCarousel }))];
+        return [
+            { id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.prominentCarousel },
+            ...lists.map((s, i) => ({
+                id: String(i),
+                title: s.title,
+                type: i === 0 ? DiscoverSectionType.featured : DiscoverSectionType.simpleCarousel,
+            })),
+            { id: 'genres', title: 'Thể Loại', type: DiscoverSectionType.genres },
+        ];
     }
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
+        if (section.id === 'genres') {
+            return {
+                items: YY_GENRES.map(([name, slug]) => ({
+                    type: 'genresCarouselItem' as const,
+                    name,
+                    searchQuery: { title: '', metadata: { genre: slug } },
+                })),
+            };
+        }
         if (section.id === 'adaptations') {
             const books = await Promise.all(adaptations.map(async ([path, title]) => {
                 try {
                     const detail = await this.getMangaDetails(path);
-                    return { type: 'simpleCarouselItem' as const, mangaId: path, title,
+                    return { type: 'prominentCarouselItem' as const, mangaId: path, title,
                         imageUrl: coverUrl(detail.mangaInfo.thumbnailUrl) };
                 } catch { return undefined; }
             }));
@@ -119,13 +140,32 @@ class TruyenYYExtension extends NovelSource {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
         const root = await this.page(list.path + (page > 1 ? '?p=' + page : ''));
         const stats = metrics(root);
-        const items = this.cards(root).map(x => ({
-            type: 'simpleCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: coverUrl(x.imageUrl),
-            subtitle: stats.get(x.mangaId),
-        }));
+        const isFeatured = section.id === '0';
+        const items: DiscoverSectionItem[] = this.cards(root).map(x => isFeatured
+            ? {
+                type: 'featuredCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: coverUrl(x.imageUrl),
+                ...(stats.get(x.mangaId) ? { supertitle: stats.get(x.mangaId) } : {}),
+            }
+            : {
+                type: 'simpleCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: coverUrl(x.imageUrl),
+                subtitle: stats.get(x.mangaId),
+            });
         return items.length && hasNext(root, list.path + '?p=' + (page + 1)) ? { items, metadata: page + 1 } : { items };
     }
-    async getSearchResults(query: SearchQuery, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
+    async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
+        const genre = typeof query.metadata?.genre === 'string' ? query.metadata.genre : '';
+        if (genre && !query.title?.trim()) {
+            const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
+            const path = `/truyen-${genre}/` + (page > 1 ? '?p=' + page : '');
+            const root = await this.page(path);
+            const stats = metrics(root);
+            const items = this.cards(root).map(x => ({
+                ...x,
+                imageUrl: coverUrl(x.imageUrl),
+                ...(stats.get(x.mangaId) ? { subtitle: stats.get(x.mangaId) } : {}),
+            }));
+            return items.length && hasNext(root, `/truyen-${genre}/?p=${page + 1}`) ? { items, metadata: page + 1 } : { items };
+        }
         const result = await super.getSearchResults(query, metadata);
         return { ...result, items: result.items.map(x => ({ ...x, imageUrl: coverUrl(x.imageUrl) })) };
     }

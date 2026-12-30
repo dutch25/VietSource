@@ -86,38 +86,74 @@ async function loadEpubChapters(bookId: string): Promise<EpubChapter[]> {
     throw lastErr instanceof Error ? lastErr : new Error('Không tải hoặc giải nén được EPUB');
 }
 
+const TOPICS = ['Fiction', 'Science Fiction', 'Mystery', 'Adventure', 'Philosophy', 'History', 'Fantasy'];
+
 class ProjectGutenbergExtension {
     async initialise(): Promise<void> {}
 
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return SECTIONS.map(({ id, title }) => ({
-            id,
-            title,
-            type: DiscoverSectionType.simpleCarousel,
-        }));
+        return [
+            ...SECTIONS.map(({ id, title }) => ({
+                id,
+                title,
+                type: id === 'popular' ? DiscoverSectionType.featured : DiscoverSectionType.simpleCarousel,
+            })),
+            { id: 'genres', title: 'Chủ Đề', type: DiscoverSectionType.genres },
+        ];
     }
 
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
+        if (section.id === 'genres') {
+            return {
+                items: TOPICS.map(name => ({
+                    type: 'genresCarouselItem' as const,
+                    name,
+                    searchQuery: { title: '', metadata: { genre: name } },
+                })),
+            };
+        }
         const entry = SECTIONS.find(s => s.id === section.id);
         if (!entry) return { items: [] };
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
         const json = await fetchJson(`https://gutendex.com/books/?${entry.query}&page=${page}`);
         const books: GutendexBook[] = (json?.results ?? []).filter((b: GutendexBook) => bookEpubUrl(b));
         for (const b of books) bookCache.set(String(b.id), b);
-        const items: DiscoverSectionItem[] = books.map(b => ({
-            type: 'simpleCarouselItem',
-            mangaId: String(b.id),
-            title: b.title,
-            imageUrl: bookCover(b),
-            ...(b.authors?.[0]?.name ? { subtitle: b.authors[0].name } : {}),
-        }));
+        const isFeatured = section.id === 'popular';
+        const items: DiscoverSectionItem[] = books.map(b => isFeatured
+            ? {
+                type: 'featuredCarouselItem',
+                mangaId: String(b.id),
+                title: b.title,
+                imageUrl: bookCover(b),
+                ...(b.authors?.[0]?.name ? { supertitle: b.authors[0].name } : {}),
+            }
+            : {
+                type: 'simpleCarouselItem',
+                mangaId: String(b.id),
+                title: b.title,
+                imageUrl: bookCover(b),
+                ...(b.authors?.[0]?.name ? { subtitle: b.authors[0].name } : {}),
+            });
         return json?.next && items.length ? { items, metadata: page + 1 } : { items };
     }
 
-    async getSearchResults(query: SearchQuery, metadata?: unknown): Promise<PagedResults<SearchResultItem>> {
+    async getSortingOptions(): Promise<{ id: string; label: string }[]> {
+        return [
+            { id: 'popular', label: 'Phổ biến' },
+            { id: 'ascending', label: 'Cổ điển (ID tăng)' },
+            { id: 'descending', label: 'Mới thêm' },
+        ];
+    }
+
+    async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata?: unknown, sortingOption?: { id: string }): Promise<PagedResults<SearchResultItem>> {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
-        const q = encodeURIComponent(query.title || '');
-        const json = await fetchJson(`https://gutendex.com/books/?search=${q}&page=${page}`);
+        const params: string[] = [`page=${page}`];
+        if (query.title?.trim()) params.push(`search=${encodeURIComponent(query.title.trim())}`);
+        if (typeof query.metadata?.genre === 'string' && query.metadata.genre) {
+            params.push(`topic=${encodeURIComponent(query.metadata.genre)}`);
+        }
+        if (sortingOption?.id) params.push(`sort=${encodeURIComponent(sortingOption.id)}`);
+        const json = await fetchJson(`https://gutendex.com/books/?${params.join('&')}`);
         const books: GutendexBook[] = (json?.results ?? []).filter((b: GutendexBook) => bookEpubUrl(b));
         for (const b of books) bookCache.set(String(b.id), b);
         const items: SearchResultItem[] = books.map(b => ({
