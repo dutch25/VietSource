@@ -1280,6 +1280,22 @@
 
 #pragma mark - Cache & Menu
 
+- (void)triggerRefreshInView:(UIView *)view {
+    if ([view isKindOfClass:[UIScrollView class]]) {
+        UIScrollView *sv = (UIScrollView *)view;
+        if (sv.refreshControl) {
+            [sv.refreshControl beginRefreshing];
+            [sv.refreshControl sendActionsForControlEvents:UIControlEventValueChanged];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [sv.refreshControl endRefreshing];
+            });
+        }
+    }
+    for (UIView *sub in view.subviews) {
+        [self triggerRefreshInView:sub];
+    }
+}
+
 - (void)flushCacheAndRefreshUI:(void (^)(void))done {
     [[NSURLCache sharedURLCache] removeAllCachedResponses];
     NSSet *cacheTypes = [NSSet setWithArray:@[WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeDiskCache]];
@@ -1289,6 +1305,15 @@
         dispatch_async(dispatch_get_main_queue(), ^{
             [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidReceiveMemoryWarningNotification
                                                                 object:[UIApplication sharedApplication]];
+            [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationWillEnterForegroundNotification
+                                                                object:[UIApplication sharedApplication]];
+            UIWindow *appWin = [self appContentWindow];
+            UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
+            if (topVC.view) {
+                [self triggerRefreshInView:topVC.view];
+                [topVC viewWillAppear:NO];
+                [topVC viewDidAppear:NO];
+            }
             if (done) done();
         });
     }];
@@ -1336,9 +1361,9 @@
         [self showToast:desc];
     }]];
 
-    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Flush Cache & Làm Mới App" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Flush Cache & Reload Trang Hiện Tại" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [self flushCacheAndRefreshUI:^{
-            [self showToast:@"Đã xóa cache URLSession & WebView (giữ nguyên Cloudflare cookies)."];
+            [self showToast:@"Đã xóa cache URLSession/WebView và gửi lệnh làm mới trang (UIRefreshControl + Foreground)."];
         }];
     }]];
 
