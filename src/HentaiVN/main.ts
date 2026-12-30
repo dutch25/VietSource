@@ -151,7 +151,7 @@ class HentaiVNExtension {
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         if (section.id === 'genres') {
             return {
-                items: getGenreItems().slice(0, 24).map(g => ({
+                items: [...getGenreItems()].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' })).slice(0, 24).map(g => ({
                     type: 'genresCarouselItem' as const,
                     name: g.title,
                     searchQuery: { title: '', metadata: { genres: [g.id] } },

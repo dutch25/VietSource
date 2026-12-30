@@ -118,7 +118,7 @@ class TruyenYYExtension extends NovelSource {
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         if (section.id === 'genres') {
             return {
-                items: YY_GENRES.map(([name, slug]) => ({
+                items: [...YY_GENRES].sort((a, b) => a[0].localeCompare(b[0], 'vi', { sensitivity: 'base' })).map(([name, slug]) => ({
                     type: 'genresCarouselItem' as const,
                     name,
                     searchQuery: { title: '', metadata: { genre: slug } },

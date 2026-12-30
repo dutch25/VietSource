@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.1.10',
+    version: '1.1.11',
     name: 'MiMi',
     icon: 'icon.png',
     description: 'Extension that pulls manga from MiMi',

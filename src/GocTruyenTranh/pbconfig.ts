@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.2.24',
+    version: '1.2.25',
     name: 'GocTruyenTranh',
     icon: 'icon.png',
     description: 'Extension that pulls manga from GocTruyenTranh',

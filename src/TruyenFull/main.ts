@@ -114,9 +114,18 @@ function cards(root: Node): SearchResultItem[] {
         const path = local(attr(anchor, 'href'));
         const title = text(heading).trim();
         if (!storyPath(path) || !title || result.has(path)) continue;
-        const row = anchor.parentNode?.parentNode;
-        const rowText = row ? text(row).replace(/\s+/g, ' ').trim() : '';
-        const chapSub = rowText.match(/Chương\s*\d+(?:\.\d+)?/i)?.[0];
+        let chapSub: string | undefined;
+        let parent = anchor.parentNode;
+        for (let depth = 0; parent && depth < 4; depth++, parent = parent.parentNode) {
+            const rawText = text(parent).replace(/\s+/g, ' ').trim();
+            if (rawText.length > 500) break;
+            const match = rawText.match(/Chương\s*\d+(?:\.\d+)?/i)?.[0]
+                || (/\bFull\b/i.test(rawText) ? 'Full' : undefined);
+            if (match) {
+                chapSub = match;
+                break;
+            }
+        }
         result.set(path, {
             mangaId: path, title, imageUrl: preview(path, novelCardImage(anchor)),
             ...(chapSub ? { subtitle: chapSub } : {}),
@@ -166,7 +175,7 @@ class TruyenFullExtension {
     async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         if (section.id === 'genres') {
             return {
-                items: GENRES.map(([name, slug]) => ({
+                items: [...GENRES].sort((a, b) => a[0].localeCompare(b[0], 'vi', { sensitivity: 'base' })).map(([name, slug]) => ({
                     type: 'genresCarouselItem' as const,
                     name,
                     searchQuery: { title: '', metadata: { genre: slug } },

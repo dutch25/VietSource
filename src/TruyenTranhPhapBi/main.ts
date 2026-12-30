@@ -198,7 +198,7 @@ class TruyenTranhPhapBiExtension {
     async getDiscoverSectionItems(section: DiscoverSection): Promise<PagedResults<DiscoverSectionItem>> {
         if (section.id === 'genres') {
             return {
-                items: getGenreItems().slice(0, 24).map(g => ({
+                items: [...getGenreItems()].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' })).slice(0, 24).map(g => ({
                     type: 'genresCarouselItem' as const,
                     name: g.title,
                     searchQuery: { title: g.title },

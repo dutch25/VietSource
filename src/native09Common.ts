@@ -82,11 +82,17 @@ export class AdvancedFilterForm extends Form {
     private readonly selected: Record<string, string[]> = {};
 
     constructor(
-        private readonly groups: FilterGroupConfig[],
+        groups: FilterGroupConfig[],
         initial?: Record<string, unknown>,
     ) {
         super();
-        for (const group of groups) {
+        this.groups = groups.map(group => ({
+            ...group,
+            items: group.id === 'status'
+                ? group.items
+                : [...group.items].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' })),
+        }));
+        for (const group of this.groups) {
             const initVal = initial?.[group.id];
             if (Array.isArray(initVal)) {
                 this.selected[group.id] = initVal.filter((v): v is string => typeof v === 'string');
@@ -99,6 +105,8 @@ export class AdvancedFilterForm extends Form {
             }
         }
     }
+
+    private readonly groups: FilterGroupConfig[];
 
     override getSections(): FormSectionElement<unknown>[] {
         return this.groups.map(group =>
@@ -170,34 +178,45 @@ export interface LegacyMangaTile {
     mangaId: string;
     title: string;
     image: string;
+    subtitle?: string;
     subtitleText?: string;
 }
 
+export function sortGenresAlpha<T extends { title: string }>(items: T[]): T[] {
+    return [...items].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' }));
+}
+
 export function to09SearchItems(tiles: LegacyMangaTile[]): SearchResultItem[] {
-    return tiles.map(t => ({
-        mangaId: t.mangaId,
-        title: t.title || t.mangaId,
-        imageUrl: t.image,
-        ...(t.subtitleText ? { subtitle: t.subtitleText } : {}),
-    }));
+    return tiles.map(t => {
+        const sub = t.subtitle || t.subtitleText;
+        return {
+            mangaId: t.mangaId,
+            title: t.title || t.mangaId,
+            imageUrl: t.image,
+            ...(sub ? { subtitle: sub } : {}),
+        };
+    });
 }
 
 export function to09CarouselItems(tiles: LegacyMangaTile[], featured = false): DiscoverSectionItem[] {
-    return tiles.map(t => featured
-        ? {
-            type: 'featuredCarouselItem' as const,
-            mangaId: t.mangaId,
-            title: t.title || t.mangaId,
-            imageUrl: t.image,
-            ...(t.subtitleText ? { supertitle: t.subtitleText } : {}),
-        }
-        : {
-            type: 'simpleCarouselItem' as const,
-            mangaId: t.mangaId,
-            title: t.title || t.mangaId,
-            imageUrl: t.image,
-            ...(t.subtitleText ? { subtitle: t.subtitleText } : {}),
-        });
+    return tiles.map(t => {
+        const sub = t.subtitle || t.subtitleText;
+        return featured
+            ? {
+                type: 'featuredCarouselItem' as const,
+                mangaId: t.mangaId,
+                title: t.title || t.mangaId,
+                imageUrl: t.image,
+                ...(sub ? { supertitle: sub } : {}),
+            }
+            : {
+                type: 'simpleCarouselItem' as const,
+                mangaId: t.mangaId,
+                title: t.title || t.mangaId,
+                imageUrl: t.image,
+                ...(sub ? { subtitle: sub } : {}),
+            };
+    });
 }
 
 export function to09SourceManga(legacy: any, fallbackRating: ContentRating, shareUrl: string): SourceManga {

@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.6',
+    version: '1.0.7',
     name: 'ILikeComix',
     icon: 'icon.png',
     description: 'Extension for ILikeComix (ilikecomix.com) - Western Porn Comics & 3D Comics',

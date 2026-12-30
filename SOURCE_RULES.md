@@ -71,6 +71,8 @@ src/<SourceId>/
   - **Không đoán mò URL thể loại**: Mọi URL thể loại/bộ lọc (như `/the-loai/{slug}` vs `/truyen-{slug}/`) **bắt buộc phải kiểm tra live HTTP 200** và có kết quả trả về, không được suy đoán.
   - **`getAdvancedSearchForm` (Paperback 0.9)**: Mọi source 0.9 có lọc thể loại/tìm kiếm nâng cao **bắt buộc** implement `getAdvancedSearchForm(query)` trả về `AdvancedSearchForm` (dùng `SelectRow` / `ToggleRow`) để nút Filter trong Search không báo `"extension does not have any additional search filter"`.
   - **`SelectRow` tương thích iOS (`options` + `items`)**: Khi tạo `SelectRow` trong `AdvancedSearchForm` hoặc `SettingsForm`, **bắt buộc** truyền cả `options` và `items` (vì app iOS đọc `accessedKey=options`), tránh lỗi `Expected value of type array, found undefined instead.; additionalInfo: accessedKey=options`.
+  - **Sắp xếp thể loại theo A–Z**: Mọi danh sách thể loại trong `DiscoverSectionType.genres` và `AdvancedSearchForm` (`SelectRow`) **bắt buộc** sắp xếp theo thứ tự bảng chữ cái A–Z (`localeCompare(..., 'vi', { sensitivity: 'base' })`), trừ các mục cố định như `Trạng thái`.
+  - **Giữ nguyên `subtitle` (chương mới / lượt xem)**: Khi chuyển parser 0.8 sang 0.9, bắt buộc đọc cả `subtitle` lẫn `subtitleText` để không làm mất subtitle dưới card truyện.
   - Hỗ trợ phân trang `metadata` và trả về `items: []` sạch khi không có kết quả.
 
 ### F. Cloudflare & Domain Settings

@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.6',
+    version: '1.0.7',
     name: 'EightMuses',
     icon: 'icon.png',
     description: 'Extension for EightMuses (8muses.io) - Free Adult Comics, 3D Cartoons & Manga',

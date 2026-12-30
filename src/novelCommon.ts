@@ -49,11 +49,13 @@ export class GenreSearchForm extends Form {
         return true;
     }
     private selected: string[];
+    private readonly genres: { id: string; title: string }[];
     constructor(
-        private readonly genres: { id: string; title: string }[],
+        genres: { id: string; title: string }[],
         initialGenre?: string,
     ) {
         super();
+        this.genres = [...genres].sort((a, b) => a.title.localeCompare(b.title, 'vi', { sensitivity: 'base' }));
         this.selected = initialGenre ? [initialGenre] : [];
     }
     override getSections(): FormSectionElement<unknown>[] {
@@ -217,11 +219,13 @@ export class NovelSource {
         if (this.site.kind === 'yy') return { items: [] };
         if (section.id === 'genres') {
             return {
-                items: CATEGORY_SECTIONS[this.site.kind].map(([name, slug]) => ({
-                    type: 'genresCarouselItem' as const,
-                    name,
-                    searchQuery: { title: '', metadata: { genre: slug } },
-                })),
+                items: [...CATEGORY_SECTIONS[this.site.kind]]
+                    .sort((a, b) => a[0].localeCompare(b[0], 'vi', { sensitivity: 'base' }))
+                    .map(([name, slug]) => ({
+                        type: 'genresCarouselItem' as const,
+                        name,
+                        searchQuery: { title: '', metadata: { genre: slug } },
+                    })),
             };
         }
         const slug = CATEGORY_SECTIONS[this.site.kind][Number(section.id)]?.[1];
