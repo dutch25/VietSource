@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://dutch25.github.io/VietSource/0.9/stable/"><img src="https://img.shields.io/badge/Cài_đặt_Paperback_0.9-Manga_%26_Novel-2e84bf?style=for-the-badge&logo=apple" alt="Add Paperback 0.9" /></a>
   <a href="https://dutch25.github.io/VietSource/0.8/"><img src="https://img.shields.io/badge/Cài_đặt_Paperback_0.8-Legacy-4b5563?style=for-the-badge&logo=apple" alt="Add Paperback 0.8" /></a>
+  <a href="https://dutch25.github.io/VietSource/directory/"><img src="https://img.shields.io/badge/Kiểm_tra_Web_Sống-VietSource_Index-16a34a?style=for-the-badge" alt="VietSource Directory" /></a>
 </p>
 
 <p align="center">
@@ -37,6 +38,8 @@
 
 ---
 
+> **Kiểm tra trang web còn sống &amp; domain mới nhất:** Xem trực tiếp tại [**VietSource Index**](https://dutch25.github.io/VietSource/directory/) (tự động kiểm tra trạng thái Online / Redirect / Cloudflare hằng ngày).
+
 ## 📚 Danh Sách Nguồn Truyện (Available Sources)
 
 ### 📖 Tiểu Thuyết / Truyện Chữ &amp; Sách EPUB (Novel)
@@ -60,8 +63,8 @@
 | **TruyenTranhPhapBi** | [truyentranhphapbi.blogspot.com](https://truyentranhphapbi.blogspot.com) | Safe | Dragon Ball bản màu chất lượng cao, truyện Pháp - Bỉ kinh điển. |
 | **HoaPhungLieuNguyen** | [hoaphunglieunguyen.com](https://hoaphunglieunguyen.com) | Safe | Trọn bộ Hỏa Phụng Liêu Nguyên full HD, cập nhật liên tục. |
 | **TruyenQQ** | [truyenqqko.com](https://truyenqqko.com/) | Safe | Cập nhật nhanh, kho truyện phong phú đa thể loại, tìm kiếm nâng cao. |
-| **TopTruyen** | [toptruyenzone13.com](https://www.toptruyenzone13.com/) | Safe | Tổng hợp manhwa, manhua, manga xu hướng. Hỗ trợ tự đổi domain trong cài đặt. |
-| **ZetTruyen** | [zettruyen4.com](https://www.zettruyen4.com/) | Safe | Đọc Manhwa online chất lượng cao, hỗ trợ tự đổi domain. |
+| **TopTruyen** | [toptruyenzone15.com](https://www.toptruyenzone15.com/) | Safe | Tổng hợp manhwa, manhua, manga xu hướng. Hỗ trợ tự đổi domain trong cài đặt. |
+| **ZetTruyen** | [zettruyen6.com](https://www.zettruyen6.com/) | Safe | Đọc Manhwa online chất lượng cao, hỗ trợ tự đổi domain. |
 | **TruyenGG** | [truyenggvn.com](https://truyenggvn.com/) | Safe | Kho Manhwa, Manhua, Manga chất lượng cao, tìm kiếm Ajax tức thì, hỗ trợ tự đổi domain. |
 | **GocTruyenTranh** | [goctruyentranhvui30.com](https://goctruyentranhvui30.com/) | Safe | Đọc truyện mượt mà, hỗ trợ tìm kiếm theo thể loại. |
 | **TruyenTuoiTho** | [truyentuoitho.com](https://truyentuoitho.com) | Safe | Kho truyện tranh gắn liền tuổi thơ (Doraemon, Ninja Loạn Thị, Conan, Thần Đồng Đất Việt,...), hỗ trợ Cloudflare. |
@@ -76,7 +79,7 @@
 
 | Nguồn | Trang Web | Phân Loại | Mô Tả |
 | :--- | :--- | :---: | :--- |
-| **VinaHentai** | [vinahentai.best](https://vinahentai.best) | 🔞 Adult | Truyện HOT, Hentai mới, bộ sưu tập, cosplay và lọc theo tác giả. |
+| **VinaHentai** | [vinahentai.love](https://vinahentai.love) | 🔞 Adult | Truyện HOT, Hentai mới, bộ sưu tập, cosplay và lọc theo tác giả. |
 | **MiMi** | [mimihentai.moe](https://mimihentai.moe) | 🔞 Adult | Truyện dịch gắn thẻ 18+, các album chọn lọc, chất lượng ảnh sắc nét. |
 | **KuroNeko** | [mimihentai.net](https://mimihentai.net) | 🔞 Adult | Nguồn truyện tranh 18+ từ Kuro Neko. |
 | **Tranh18** | [tranh18.cc](https://tranh18.cc/) | 🔞 Adult | Manhwa 18+ tiếng Việt, phân loại tag chi tiết, hỗ trợ tự đổi domain. |
