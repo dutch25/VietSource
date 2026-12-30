@@ -5,7 +5,7 @@
     "parser": "HTML #chapter-c",
     "pagination": "list-chapter",
     "name": "TruyenFull",
-    "version": "1.0.19",
+    "version": "1.0.12",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -35,7 +35,7 @@
     "parser": "HTML #chapcontent / #content_chap",
     "pagination": "P",
     "name": "XaLoSach",
-    "version": "1.0.10",
+    "version": "1.0.4",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -65,7 +65,7 @@
     "parser": "HTML .chuong-content",
     "pagination": "tc",
     "name": "TruyenHH",
-    "version": "1.0.9",
+    "version": "1.0.3",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -95,7 +95,7 @@
     "parser": "HTML .reader-text",
     "pagination": "Số chương",
     "name": "TruyenYY",
-    "version": "1.0.14",
+    "version": "1.0.5",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -106,66 +106,6 @@
       },
       {
         "label": "Vietnamese",
-        "backgroundColor": "#1E40AF",
-        "textColor": "#ffffff"
-      }
-    ],
-    "chapterFormat": "HTML",
-    "sections": [
-      "Discover",
-      "Search",
-      "Details",
-      "Chapters",
-      "Reader"
-    ]
-  },
-  {
-    "id": "ProjectGutenberg",
-    "website": "https://www.gutenberg.org",
-    "parser": "EPUB->HTML (pure JS)",
-    "pagination": "Gutendex",
-    "name": "ProjectGutenberg",
-    "version": "1.1.7",
-    "language": "vi",
-    "contentRating": "MATURE",
-    "badges": [
-      {
-        "label": "Novel",
-        "backgroundColor": "#15803d",
-        "textColor": "#ffffff"
-      },
-      {
-        "label": "EPUB->HTML",
-        "backgroundColor": "#1E40AF",
-        "textColor": "#ffffff"
-      }
-    ],
-    "chapterFormat": "HTML",
-    "sections": [
-      "Discover",
-      "Search",
-      "Details",
-      "Chapters",
-      "Reader"
-    ]
-  },
-  {
-    "id": "DTVeBook",
-    "website": "https://dtv-ebook.com.vn",
-    "parser": "EPUB->HTML (MediaFire)",
-    "pagination": "pagination",
-    "name": "DTVeBook",
-    "version": "1.0.9",
-    "language": "vi",
-    "contentRating": "MATURE",
-    "badges": [
-      {
-        "label": "Novel",
-        "backgroundColor": "#15803d",
-        "textColor": "#ffffff"
-      },
-      {
-        "label": "EPUB->HTML",
         "backgroundColor": "#1E40AF",
         "textColor": "#ffffff"
       }

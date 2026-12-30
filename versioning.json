@@ -1,11 +1,11 @@
 {
-  "buildTime": "2026-12-30T08:21:06.828Z",
+  "buildTime": "2026-12-30T08:19:40.300Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
   },
   "repository": {
-    "name": "Dutch25-extension",
+    "name": "Dutch25",
     "description": "Vietnamese manga, comic, and novel extensions for Paperback"
   },
   "sources": [
@@ -106,38 +106,6 @@
         16
       ],
       "id": "BatCave"
-    },
-    {
-      "version": "1.0.9",
-      "name": "DTVeBook",
-      "icon": "icon.png",
-      "description": "Kho sách & tiểu thuyết dịch tiếng Việt từ dtv-ebook.com.vn (giải nén EPUB sang HTML)",
-      "contentRating": "MATURE",
-      "developers": [
-        {
-          "name": "Dutch25"
-        }
-      ],
-      "language": "vi",
-      "badges": [
-        {
-          "label": "Novel",
-          "backgroundColor": "#15803d",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "EPUB->HTML",
-          "backgroundColor": "#1E40AF",
-          "textColor": "#ffffff"
-        }
-      ],
-      "capabilities": [
-        1,
-        4,
-        64,
-        16
-      ],
-      "id": "DTVeBook"
     },
     {
       "version": "1.0.6",
@@ -571,37 +539,6 @@
         32
       ],
       "id": "Multporn"
-    },
-    {
-      "version": "1.1.7",
-      "name": "ProjectGutenberg",
-      "icon": "icon.png",
-      "description": "Sách điện tử và tiểu thuyết kinh điển (giải nén EPUB sang HTML đọc trực tiếp)",
-      "contentRating": "MATURE",
-      "developers": [
-        {
-          "name": "Dutch25"
-        }
-      ],
-      "language": "vi",
-      "badges": [
-        {
-          "label": "Novel",
-          "backgroundColor": "#15803d",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "EPUB->HTML",
-          "backgroundColor": "#1E40AF",
-          "textColor": "#ffffff"
-        }
-      ],
-      "capabilities": [
-        1,
-        4,
-        64
-      ],
-      "id": "ProjectGutenberg"
     },
     {
       "version": "1.1.24",
