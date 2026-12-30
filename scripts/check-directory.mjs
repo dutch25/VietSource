@@ -223,6 +223,10 @@ async function main() {
     };
 
     fs.mkdirSync(outDir, { recursive: true });
+    const templatePath = path.join(cwd, 'scripts', 'directory.html');
+    if (fs.existsSync(templatePath)) {
+        fs.copyFileSync(templatePath, path.join(outDir, 'index.html'));
+    }
     fs.writeFileSync(
         outPath,
         JSON.stringify(
