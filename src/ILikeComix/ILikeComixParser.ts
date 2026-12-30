@@ -46,19 +46,21 @@ export class ILikeComixParser {
             );
         });
 
-        // 2. Try C-book / post style items (.loops-wrapper .post, article.post, .post)
-        $('.loops-wrapper .post, article.post, .post').each((_: any, el: any) => {
-            const linkEl = $(el).find('.post-image a, a[href*="ilikecomix.com/"]').first();
+        // 2. Try C-book / NRN card style items (article.nrn-manga-card, .loops-wrapper .post, article.post, .post)
+        $('article.nrn-manga-card, .loops-wrapper .post, article.post, .post').each((_: any, el: any) => {
+            const linkEl = $(el).find('a.nrn-card-cover, h2.nrn-card-title a, .post-image a, a[href*="ilikecomix.com/"]').first();
             const href = linkEl.attr('href') || '';
             if (!href || href.includes('/c-book/') || href.includes('/author/') || href.includes('/tag/')) return;
 
-            const match = href.match(/ilikecomix\.com\/(?:manga\/c\/)?([^\/]+(?:\/[^\/]+)?)\/?$/);
+            const match = href.match(/ilikecomix\.com\/(?:manga\/c\/)?([^\/?#]+(?:\/[^\/?#]+)?)\/?$/);
             const mangaId = match ? match[1].replace(/\/+$/, '') : '';
             if (!mangaId || seenIds.has(mangaId)) return;
             seenIds.add(mangaId);
 
             const imgEl = $(el).find('img').first();
-            let title = imgEl.attr('title') || imgEl.attr('alt') || $(el).find('.post-title a, h2 a, h3 a').first().text().trim();
+            let title = $(el).find('h2.nrn-card-title a, .post-title a, h2 a, h3 a').first().text().replace(/\s+/g, ' ').trim()
+                || imgEl.attr('title')
+                || (imgEl.attr('alt') || '').replace(/\s+cover$/i, '').trim();
             if (!title) return;
 
             let image = imgEl.attr('src') || imgEl.attr('data-src') || '';
@@ -66,11 +68,16 @@ export class ILikeComixParser {
                 image = `https://ilikecomix.com${image.startsWith('/') ? '' : '/'}${image}`;
             }
 
+            const chap = $(el).find('.nrn-card-chapters a.nrn-chapter-link span, .nrn-card-chapters a').first().text().replace(/\s+/g, ' ').trim();
+            const rating = $(el).find('.nrn-rating-num').first().text().trim();
+            const subtitle = [chap, rating ? `★ ${rating}` : ''].filter(Boolean).join(' · ') || undefined;
+
             mangaList.push(
                 App.createPartialSourceManga({
                     mangaId,
                     image: image || `${baseUrl}/wp-content/uploads/2024/08/cropped-Ilikemanga-Favicon-192x192.png`,
                     title,
+                    ...(subtitle ? { subtitle } : {}),
                 })
             );
         });

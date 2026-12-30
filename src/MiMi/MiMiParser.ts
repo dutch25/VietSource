@@ -126,13 +126,26 @@ export class Parser {
     parseSearchResults(data: ApiManga[]): PartialSourceManga[] {
         const results: PartialSourceManga[] = [];
 
-        for (const manga of data) {
+        for (const manga of data as any[]) {
             if (!manga.id || !manga.title) continue;
+
+            const chapNum = manga.last_chapter?.order ?? manga.last_chapter ?? manga.total_chapters ?? manga.chapters_count ?? manga.chapter_count;
+            const chapSub = chapNum !== undefined && chapNum !== null && String(chapNum).trim() !== ''
+                ? (/ch|chương/i.test(String(chapNum)) ? String(chapNum).trim() : `Ch. ${chapNum}`)
+                : undefined;
+            const views = typeof manga.views === 'number' && manga.views > 0
+                ? `${manga.views.toLocaleString('en-US')} lượt xem`
+                : undefined;
+            const likes = typeof manga.likes === 'number' && manga.likes > 0
+                ? `♥ ${manga.likes.toLocaleString('en-US')}`
+                : undefined;
+            const subtitle = [chapSub, views || likes].filter(Boolean).join(' · ') || undefined;
 
             results.push(App.createPartialSourceManga({
                 mangaId: manga.id.toString(),
                 image: encodeURI(manga.cover_url ?? ''),
                 title: manga.title.trim(),
+                ...(subtitle ? { subtitle } : {}),
             }));
         }
 
