@@ -1,0 +1,3 @@
+# Exclude generated bundles and helper scripts from GitHub language stats
+bundles/** linguist-generated=true
+scripts/** linguist-vendored=true
