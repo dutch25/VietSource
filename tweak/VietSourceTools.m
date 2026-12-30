@@ -252,6 +252,12 @@
             tripleTap.cancelsTouchesInView = NO;
             tripleTap.name = @"VSToggle3Tap";
             [w addGestureRecognizer:tripleTap];
+
+            UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPressRead:)];
+            lp.minimumPressDuration = 0.42;
+            lp.cancelsTouchesInView = NO;
+            lp.name = @"VSLongPressRead";
+            [w addGestureRecognizer:lp];
         }
     }
 }
@@ -298,12 +304,45 @@
 
 #pragma mark - View Text Extraction
 
+- (UIWindow *)appContentWindow {
+    UIWindowScene *ws = [self activeWindowScene];
+    if (!ws) return nil;
+    for (UIWindow *w in ws.windows) {
+        if (w != self.overlayWindow && !w.hidden && w.isKeyWindow) return w;
+    }
+    for (UIWindow *w in ws.windows) {
+        if (w != self.overlayWindow && !w.hidden) return w;
+    }
+    return nil;
+}
+
+- (UIViewController *)topViewControllerFrom:(UIViewController *)root {
+    if (!root) return nil;
+    while (root.presentedViewController) {
+        root = root.presentedViewController;
+    }
+    if ([root isKindOfClass:[UINavigationController class]]) {
+        UIViewController *top = ((UINavigationController *)root).topViewController;
+        return top ? [self topViewControllerFrom:top] : root;
+    }
+    if ([root isKindOfClass:[UITabBarController class]]) {
+        UIViewController *sel = ((UITabBarController *)root).selectedViewController;
+        return sel ? [self topViewControllerFrom:sel] : root;
+    }
+    return root;
+}
+
 - (void)collectTextFromView:(UIView *)view
+                   inWindow:(UIWindow *)win
                    webViews:(NSMutableArray<WKWebView *> *)webViews
                      chunks:(NSMutableArray<NSString *> *)chunks
                        seen:(NSMutableSet<NSString *> *)seen
                       stats:(NSMutableDictionary<NSString *, NSNumber *> *)stats {
     if (view.hidden || view.alpha < 0.01) return;
+    if ([view isKindOfClass:[UITabBar class]] || [view isKindOfClass:[UINavigationBar class]]) return;
+
+    CGRect screenRect = [view convertRect:view.bounds toView:win];
+    if (!CGRectIsEmpty(screenRect) && !CGRectIntersectsRect(screenRect, win.bounds)) return;
 
     if ([view isKindOfClass:[WKWebView class]]) {
         [webViews addObject:(WKWebView *)view];
@@ -312,17 +351,17 @@
         stats[@"tv"] = @([stats[@"tv"] integerValue] + 1);
         UITextView *tv = (UITextView *)view;
         NSString *t = (tv.text.length > 0 ? tv.text : tv.attributedText.string);
-        [self appendCandidateText:t toChunks:chunks seen:seen];
+        [self appendCandidateText:t minLen:12 toChunks:chunks seen:seen];
     } else if ([view isKindOfClass:[UILabel class]]) {
         stats[@"lbl"] = @([stats[@"lbl"] integerValue] + 1);
         UILabel *lbl = (UILabel *)view;
         NSString *t = (lbl.text.length > 0 ? lbl.text : lbl.attributedText.string);
-        [self appendCandidateText:t toChunks:chunks seen:seen];
+        [self appendCandidateText:t minLen:18 toChunks:chunks seen:seen];
     } else {
         NSString *acc = view.accessibilityLabel;
         if (acc.length > 0) {
             stats[@"acc"] = @([stats[@"acc"] integerValue] + 1);
-            [self appendCandidateText:acc toChunks:chunks seen:seen];
+            [self appendCandidateText:acc minLen:18 toChunks:chunks seen:seen];
         }
         NSArray *elems = view.accessibilityElements;
         if ([elems isKindOfClass:[NSArray class]]) {
@@ -331,7 +370,7 @@
                     NSString *elAcc = [el accessibilityLabel];
                     if (elAcc.length > 0) {
                         stats[@"acc"] = @([stats[@"acc"] integerValue] + 1);
-                        [self appendCandidateText:elAcc toChunks:chunks seen:seen];
+                        [self appendCandidateText:elAcc minLen:18 toChunks:chunks seen:seen];
                     }
                 }
             }
@@ -339,14 +378,14 @@
     }
 
     for (UIView *sub in view.subviews) {
-        [self collectTextFromView:sub webViews:webViews chunks:chunks seen:seen stats:stats];
+        [self collectTextFromView:sub inWindow:win webViews:webViews chunks:chunks seen:seen stats:stats];
     }
 }
 
-- (void)appendCandidateText:(NSString *)raw toChunks:(NSMutableArray<NSString *> *)chunks seen:(NSMutableSet<NSString *> *)seen {
+- (void)appendCandidateText:(NSString *)raw minLen:(NSUInteger)minLen toChunks:(NSMutableArray<NSString *> *)chunks seen:(NSMutableSet<NSString *> *)seen {
     if (![raw isKindOfClass:[NSString class]]) return;
     NSString *t = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (t.length < 4) return;
+    if (t.length < minLen) return;
     if ([t isEqualToString:@"VS"] || [t hasSuffix:@"%"]) return;
     if ([seen containsObject:t]) return;
     [seen addObject:t];
@@ -354,22 +393,23 @@
 }
 
 - (void)extractVisibleTextWithCompletion:(void (^)(NSString * _Nullable text, NSString *debugInfo))completion {
-    UIWindowScene *ws = [self activeWindowScene];
-    if (!ws) { completion(nil, @"No active windowScene"); return; }
+    UIWindow *appWin = [self appContentWindow];
+    if (!appWin) { completion(nil, @"No active appWindow"); return; }
+
+    UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
+    UIView *scanRoot = topVC.view ?: appWin;
 
     NSMutableArray<WKWebView *> *webViews = [NSMutableArray array];
     NSMutableArray<NSString *> *nativeChunks = [NSMutableArray array];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
     NSMutableDictionary<NSString *, NSNumber *> *stats = [NSMutableDictionary dictionary];
 
-    for (UIWindow *w in ws.windows) {
-        if (w == self.overlayWindow || w.hidden) continue;
-        [self collectTextFromView:w webViews:webViews chunks:nativeChunks seen:seen stats:stats];
-    }
+    [self collectTextFromView:scanRoot inWindow:appWin webViews:webViews chunks:nativeChunks seen:seen stats:stats];
 
     NSString *nativeJoined = [nativeChunks componentsJoinedByString:@"\n"];
-    NSString *dbg = [NSString stringWithFormat:@"WV=%@ TV=%@ LBL=%@ ACC=%@ len=%lu",
-                     stats[@"wv"] ?: @0, stats[@"tv"] ?: @0, stats[@"lbl"] ?: @0, stats[@"acc"] ?: @0,
+    NSString *vcName = NSStringFromClass([topVC class]) ?: @"nil";
+    NSString *dbg = [NSString stringWithFormat:@"VC=%@ WV=%@ TV=%@ LBL=%@ ACC=%@ len=%lu",
+                     vcName, stats[@"wv"] ?: @0, stats[@"tv"] ?: @0, stats[@"lbl"] ?: @0, stats[@"acc"] ?: @0,
                      (unsigned long)nativeJoined.length];
 
     if (webViews.count > 0) {
@@ -384,7 +424,7 @@
                 }
                 remaining--;
                 if (remaining == 0) {
-                    NSString *finalText = bestWebText.length > 20 ? bestWebText : (nativeJoined.length > 10 ? nativeJoined : nil);
+                    NSString *finalText = bestWebText.length > 60 ? bestWebText : (nativeJoined.length > 60 ? nativeJoined : nil);
                     completion(finalText, [NSString stringWithFormat:@"%@ webLen=%lu", dbg, (unsigned long)bestWebText.length]);
                 }
             }];
@@ -392,7 +432,7 @@
         return;
     }
 
-    completion(nativeJoined.length > 10 ? nativeJoined : nil, dbg);
+    completion(nativeJoined.length > 60 ? nativeJoined : nil, dbg);
 }
 
 #pragma mark - Chunking & Dual TTS Playback
@@ -427,16 +467,111 @@
     }
 }
 
+- (void)showTapRippleAtPoint:(CGPoint)ptInOverlay {
+    UIView *host = self.overlayWindow.rootViewController.view;
+    if (!host) return;
+    UIView *ring = [[UIView alloc] initWithFrame:CGRectMake(ptInOverlay.x - 14, ptInOverlay.y - 14, 28, 28)];
+    ring.layer.cornerRadius = 14;
+    ring.backgroundColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.35];
+    ring.layer.borderColor = [UIColor whiteColor].CGColor;
+    ring.layer.borderWidth = 1.5;
+    ring.userInteractionEnabled = NO;
+    [host addSubview:ring];
+
+    [UIView animateWithDuration:0.38 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        ring.transform = CGAffineTransformMakeScale(2.4, 2.4);
+        ring.alpha = 0.0;
+    } completion:^(BOOL finished) {
+        [ring removeFromSuperview];
+    }];
+}
+
+- (NSString *)tappedNativeTextAtPoint:(CGPoint)pt inView:(UIView *)root window:(UIWindow *)win {
+    UIView *hit = [root hitTest:[root convertPoint:pt fromView:win] withEvent:nil];
+    for (UIView *v = hit; v && v != root.superview; v = v.superview) {
+        if ([v isKindOfClass:[UILabel class]]) {
+            NSString *t = [((UILabel *)v).text ?: ((UILabel *)v).attributedText.string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (t.length >= 12) return t;
+        } else if ([v isKindOfClass:[UITextView class]]) {
+            NSString *t = [((UITextView *)v).text ?: ((UITextView *)v).attributedText.string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (t.length >= 12) return t;
+        } else if (v.accessibilityLabel.length >= 12) {
+            return [v.accessibilityLabel stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        }
+    }
+    return nil;
+}
+
+- (void)handleLongPressRead:(UILongPressGestureRecognizer *)lp {
+    if (lp.state != UIGestureRecognizerStateBegan) return;
+    UIWindow *appWin = [self appContentWindow];
+    if (!appWin) return;
+    CGPoint ptInWin = [lp locationInView:appWin];
+    CGPoint ptInOv = [self.overlayWindow convertPoint:ptInWin fromWindow:appWin];
+    [self showTapRippleAtPoint:ptInOv];
+
+    UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
+    UIView *scanRoot = topVC.view ?: appWin;
+    UIView *hit = [scanRoot hitTest:[scanRoot convertPoint:ptInWin fromView:appWin] withEvent:nil];
+
+    // Check if user long-pressed inside a WKWebView
+    WKWebView *hitWV = nil;
+    for (UIView *v = hit; v; v = v.superview) {
+        if ([v isKindOfClass:[WKWebView class]]) { hitWV = (WKWebView *)v; break; }
+    }
+
+    if (hitWV) {
+        CGPoint ptInWV = [hitWV convertPoint:ptInWin fromView:appWin];
+        NSString *js = [NSString stringWithFormat:
+                        @"(function(){var r=document.caretRangeFromPoint?document.caretRangeFromPoint(%f,%f):null;"
+                        "var n=r?r.startContainer:document.elementFromPoint(%f,%f);"
+                        "while(n&&n.nodeType!==1)n=n.parentElement;"
+                        "return n?(n.innerText||n.textContent||''):'';})()",
+                        ptInWV.x, ptInWV.y, ptInWV.x, ptInWV.y];
+        [hitWV evaluateJavaScript:js completionHandler:^(id res, NSError *err) {
+            NSString *target = [res isKindOfClass:[NSString class]] ? [(NSString *)res stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] : nil;
+            [self extractVisibleTextWithCompletion:^(NSString *text, NSString *debugInfo) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self startTTSWithText:text jumpToSnippet:target debugInfo:debugInfo];
+                });
+            }];
+        }];
+        return;
+    }
+
+    NSString *nativeSnippet = [self tappedNativeTextAtPoint:ptInWin inView:scanRoot window:appWin];
+    [self extractVisibleTextWithCompletion:^(NSString *text, NSString *debugInfo) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self startTTSWithText:text jumpToSnippet:nativeSnippet debugInfo:debugInfo];
+        });
+    }];
+}
+
 - (void)startTTSWithText:(NSString *)rawText debugInfo:(NSString *)debugInfo {
+    [self startTTSWithText:rawText jumpToSnippet:nil debugInfo:debugInfo];
+}
+
+- (void)startTTSWithText:(NSString *)rawText jumpToSnippet:(NSString * _Nullable)snippet debugInfo:(NSString *)debugInfo {
     NSString *cleaned = [rawText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (cleaned.length == 0) {
-        [self showToast:[NSString stringWithFormat:@"Không tìm thấy nội dung chữ trên màn hình.\n(%@)", debugInfo ?: @""]];
+        [self showToast:[NSString stringWithFormat:@"Hãy mở trang đọc truyện chữ trước khi bật TTS.\n(%@)", debugInfo ?: @""]];
         return;
     }
 
     [self stopInternalOnly];
     [self buildChunksFromText:cleaned];
     if (self.chunks.count == 0) return;
+
+    NSInteger startIdx = 0;
+    if (snippet.length >= 10) {
+        NSString *needle = [snippet substringToIndex:MIN((NSUInteger)24, snippet.length)];
+        for (NSInteger i = 0; i < (NSInteger)self.chunks.count; i++) {
+            if ([self.chunks[i] containsString:needle] || [snippet containsString:self.chunks[i]]) {
+                startIdx = i;
+                break;
+            }
+        }
+    }
 
     NSError *audioErr = nil;
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
@@ -446,12 +581,23 @@
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
 
     self.sessionToken++;
-    self.currentChunk = 0;
+    self.currentChunk = startIdx;
     self.isPlaying = YES;
     self.isPaused = NO;
-    self.miniPlayer.hidden = NO;
+    [self showMiniPlayerAnimated];
     [self bringToFrontIfNeeded];
     [self playCurrentChunk];
+}
+
+- (void)showMiniPlayerAnimated {
+    if (!self.miniPlayer.hidden && self.miniPlayer.alpha > 0.9) return;
+    self.miniPlayer.hidden = NO;
+    self.miniPlayer.alpha = 0.0;
+    self.miniPlayer.transform = CGAffineTransformMakeScale(0.94, 0.94);
+    [UIView animateWithDuration:0.32 delay:0 usingSpringWithDamping:0.80 initialSpringVelocity:0.5 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        self.miniPlayer.alpha = 1.0;
+        self.miniPlayer.transform = CGAffineTransformIdentity;
+    } completion:nil];
 }
 
 - (void)updateMiniPlayerUIWithState:(NSString *)stateText dotColor:(UIColor *)dotColor {
@@ -460,8 +606,28 @@
         NSInteger idx = MIN(self.currentChunk + 1, (NSInteger)self.chunks.count);
         self.statusLabel.text = [NSString stringWithFormat:@"%@ (%ld/%lu) · %@", stateText, (long)idx, (unsigned long)self.chunks.count, engineName];
         self.statusDot.backgroundColor = dotColor;
+
+        if (!self.isPaused && self.isPlaying) {
+            if (![self.statusDot.layer animationForKey:@"pulse"]) {
+                CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+                pulse.duration = 0.8;
+                pulse.fromValue = @(0.9);
+                pulse.toValue = @(1.35);
+                pulse.autoreverses = YES;
+                pulse.repeatCount = HUGE_VALF;
+                [self.statusDot.layer addAnimation:pulse forKey:@"pulse"];
+            }
+        } else {
+            [self.statusDot.layer removeAnimationForKey:@"pulse"];
+        }
+
         if (self.currentChunk >= 0 && self.currentChunk < (NSInteger)self.chunks.count) {
-            self.snippetLabel.text = self.chunks[self.currentChunk];
+            NSString *nextText = self.chunks[self.currentChunk];
+            if (![self.snippetLabel.text isEqualToString:nextText]) {
+                [UIView transitionWithView:self.snippetLabel duration:0.20 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{
+                    self.snippetLabel.text = nextText;
+                } completion:nil];
+            }
         }
         [self.playPauseBtn setTitle:(self.isPaused ? @"▶" : @"⏸") forState:UIControlStateNormal];
         [self.speedBtn setTitle:[NSString stringWithFormat:@"%.2gx", self.speedMultiplier] forState:UIControlStateNormal];
@@ -673,9 +839,17 @@
 
 - (void)stopAndHidePlayer {
     [self stopInternalOnly];
+    [self.statusDot.layer removeAnimationForKey:@"pulse"];
     [self.chunks removeAllObjects];
     [self.audioCache removeAllObjects];
-    self.miniPlayer.hidden = YES;
+    [UIView animateWithDuration:0.22 animations:^{
+        self.miniPlayer.alpha = 0.0;
+        self.miniPlayer.transform = CGAffineTransformMakeScale(0.94, 0.94);
+    } completion:^(BOOL finished) {
+        self.miniPlayer.hidden = YES;
+        self.miniPlayer.alpha = 1.0;
+        self.miniPlayer.transform = CGAffineTransformIdentity;
+    }];
 }
 
 #pragma mark - Cache & Menu
