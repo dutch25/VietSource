@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <AVFoundation/AVFoundation.h>
+#import <Network/Network.h>
 #import "EdgeTTSGEC.h"
 
 @interface VSOverlayWindow : UIWindow
@@ -38,15 +39,18 @@
 @property (nonatomic, strong) UIButton *speedBtn;
 @property (nonatomic, strong) UIButton *voiceBtn;
 @property (nonatomic, strong) UIButton *autoBtn;
+@property (nonatomic, strong) UIButton *sleepBtn;
 @property (nonatomic, strong) UISlider *volumeSlider;
 
 // TTS Engines & Voices
 @property (nonatomic, strong) AVSpeechSynthesizer *synthesizer;
 @property (nonatomic, strong) AVAudioPlayer *audioPlayer;
+@property (nonatomic, strong) NSURLSession *ttsSession;
+@property (nonatomic, strong) NSMutableSet<NSURLSessionTask *> *activeTasks;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSData *> *audioCache;
 @property (nonatomic, strong) NSMutableArray<NSString *> *chunks;
 @property (nonatomic, assign) NSInteger currentChunk;
-@property (nonatomic, copy) NSString *selectedVoiceId; // @"google_vi", @"google_slow", @"ios_male", @"ios_female", or AVSpeechSynthesisVoice.identifier
+@property (nonatomic, copy) NSString *selectedVoiceId; // @"edge_hoaimy", @"edge_namminh", @"google_vi", @"google_slow", @"ios_male", @"ios_female", or AVSpeechSynthesisVoice.identifier
 @property (nonatomic, copy) NSString *selectedVoiceTitle;
 @property (nonatomic, assign) BOOL autoTurnPage;
 @property (nonatomic, copy) NSString *lastPageSignature;
@@ -54,6 +58,11 @@
 @property (nonatomic, assign) BOOL isPaused;
 @property (nonatomic, assign) float speedMultiplier; // 1.0, 1.25, 1.5
 @property (nonatomic, assign) float ttsVolume;       // 0.0 .. 1.0
+@property (nonatomic, assign) NSInteger netMode;     // 0=WiFiOnly(4G->Offline), 1=AlwaysOnline, 2=OfflineOnly
+@property (nonatomic, assign) BOOL isOnCellular;
+@property (nonatomic, assign) NSInteger sleepMinutes; // 0=Off, 15, 30, 45, 60, -1=EndOfPage
+@property (nonatomic, strong) NSDate *sleepEndDate;
+@property (nonatomic, strong) NSTimer *sleepCheckTimer;
 @property (nonatomic, assign) NSUInteger sessionToken;
 @property (nonatomic, assign) BOOL installed;
 
@@ -71,13 +80,37 @@
         inst = [[VSToolsManager alloc] init];
         inst.speedMultiplier = 1.0f;
         inst.ttsVolume = 1.0f;
-        inst.selectedVoiceId = @"edge_hoaimy";
-        inst.selectedVoiceTitle = @"Hoài My (Edge)";
+        inst.selectedVoiceId = [[NSUserDefaults standardUserDefaults] stringForKey:@"VSToolsVoiceId"] ?: @"edge_hoaimy";
+        inst.selectedVoiceTitle = [[NSUserDefaults standardUserDefaults] stringForKey:@"VSToolsVoiceTitle"] ?: @"Hoài My (Edge)";
+        inst.netMode = [[NSUserDefaults standardUserDefaults] integerForKey:@"VSToolsNetMode"]; // default 0: WiFi Online / 4G Offline
         inst.autoTurnPage = YES;
         inst.chunks = [NSMutableArray array];
         inst.audioCache = [NSMutableDictionary dictionary];
+        inst.activeTasks = [NSMutableSet set];
+
+        NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        cfg.URLCache = nil;
+        cfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
+        cfg.timeoutIntervalForRequest = 10.0;
+        cfg.HTTPMaximumConnectionsPerHost = 2;
+        inst.ttsSession = [NSURLSession sessionWithConfiguration:cfg];
+
+        [inst startNetworkMonitor];
     });
     return inst;
+}
+
+- (void)startNetworkMonitor {
+    nw_path_monitor_t monitor = nw_path_monitor_create();
+    nw_path_monitor_set_queue(monitor, dispatch_get_main_queue());
+    __weak typeof(self) weakSelf = self;
+    nw_path_monitor_set_update_handler(monitor, ^(nw_path_t path) {
+        BOOL hasWifi = nw_path_uses_interface_type(path, nw_interface_type_wifi) ||
+                       nw_path_uses_interface_type(path, nw_interface_type_wired);
+        BOOL hasCell = nw_path_uses_interface_type(path, nw_interface_type_cellular);
+        weakSelf.isOnCellular = (hasCell && !hasWifi);
+    });
+    nw_path_monitor_start(monitor);
 }
 
 - (UIWindowScene *)activeWindowScene {
@@ -142,7 +175,7 @@
 }
 
 - (void)buildMiniPlayerInView:(UIView *)container bounds:(CGRect)bounds {
-    CGFloat w = MIN(324.0, bounds.size.width - 24.0);
+    CGFloat w = MIN(342.0, bounds.size.width - 18.0);
     CGFloat h = 132.0;
     CGFloat x = (bounds.size.width - w) / 2.0;
     CGFloat y = bounds.size.height - h - 42.0;
@@ -196,23 +229,26 @@
 
     // Controls row
     CGFloat ctrlY = 67.0;
-    UIButton *prevBtn = [self makePillButton:@"⏮" frame:CGRectMake(12, ctrlY, 30, 28) action:@selector(prevChunkTapped)];
-    UIButton *playBtn = [self makePillButton:@"⏸" frame:CGRectMake(46, ctrlY, 36, 28) action:@selector(togglePlayPauseTapped)];
-    UIButton *nextBtn = [self makePillButton:@"⏭" frame:CGRectMake(86, ctrlY, 30, 28) action:@selector(nextChunkTapped)];
-    UIButton *spdBtn  = [self makePillButton:@"1.0x" frame:CGRectMake(120, ctrlY, 44, 28) action:@selector(cycleSpeedTapped)];
-    UIButton *autoB   = [self makePillButton:@"Auto" frame:CGRectMake(168, ctrlY, 44, 28) action:@selector(toggleAutoNextTapped)];
-    UIButton *vBtn    = [self makePillButton:@"Giọng ▾" frame:CGRectMake(216, ctrlY, w - 228, 28) action:@selector(showVoiceDropdownTapped)];
+    UIButton *prevBtn = [self makePillButton:@"⏮" frame:CGRectMake(10, ctrlY, 28, 28) action:@selector(prevChunkTapped)];
+    UIButton *playBtn = [self makePillButton:@"⏸" frame:CGRectMake(41, ctrlY, 32, 28) action:@selector(togglePlayPauseTapped)];
+    UIButton *nextBtn = [self makePillButton:@"⏭" frame:CGRectMake(76, ctrlY, 28, 28) action:@selector(nextChunkTapped)];
+    UIButton *spdBtn  = [self makePillButton:@"1.0x" frame:CGRectMake(107, ctrlY, 40, 28) action:@selector(cycleSpeedTapped)];
+    UIButton *autoB   = [self makePillButton:@"Auto" frame:CGRectMake(150, ctrlY, 40, 28) action:@selector(toggleAutoNextTapped)];
+    UIButton *slpBtn  = [self makePillButton:@"⏱" frame:CGRectMake(193, ctrlY, 46, 28) action:@selector(cycleSleepTimerTapped)];
+    UIButton *vBtn    = [self makePillButton:@"Giọng ▾" frame:CGRectMake(242, ctrlY, w - 252, 28) action:@selector(showVoiceDropdownTapped)];
 
     [card addSubview:prevBtn];
     [card addSubview:playBtn];
     [card addSubview:nextBtn];
     [card addSubview:spdBtn];
     [card addSubview:autoB];
+    [card addSubview:slpBtn];
     [card addSubview:vBtn];
 
     self.playPauseBtn = playBtn;
     self.speedBtn = spdBtn;
     self.autoBtn = autoB;
+    self.sleepBtn = slpBtn;
     self.voiceBtn = vBtn;
 
     // Volume bar row
@@ -451,22 +487,23 @@
     [self.chunks removeAllObjects];
     [self.audioCache removeAllObjects];
 
+    NSUInteger maxLen = ([self.selectedVoiceId hasPrefix:@"google_"]) ? 170 : 520;
     NSArray<NSString *> *lines = [cleaned componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
     for (NSString *rawLine in lines) {
         NSString *line = [rawLine stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
         if (line.length == 0) continue;
 
-        if (line.length <= 170) {
+        if (line.length <= maxLen) {
             [self.chunks addObject:line];
             continue;
         }
 
-        // Split long paragraphs at sentence/word boundaries <= 170 chars for smooth Google TTS
+        // Split long paragraphs at word boundaries <= maxLen
         NSArray<NSString *> *words = [line componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
         NSMutableString *buf = [NSMutableString string];
         for (NSString *w in words) {
             if (w.length == 0) continue;
-            if (buf.length + w.length + 1 > 170 && buf.length > 0) {
+            if (buf.length + w.length + 1 > maxLen && buf.length > 0) {
                 [self.chunks addObject:[buf copy]];
                 [buf setString:@""];
             }
@@ -644,6 +681,7 @@
         self.autoBtn.backgroundColor = self.autoTurnPage
             ? [[UIColor systemGreenColor] colorWithAlphaComponent:0.35]
             : [UIColor colorWithWhite:1.0 alpha:0.10];
+        [self updateSleepButtonTitle];
         [self.voiceBtn setTitle:@"Giọng ▾" forState:UIControlStateNormal];
     });
 }
@@ -653,6 +691,8 @@
 }
 
 - (BOOL)isOnlineVoiceSelected {
+    if (self.netMode == 2) return NO; // Offline-only mode
+    if (self.netMode == 0 && self.isOnCellular) return NO; // WiFi-only mode: auto fallback to iOS Offline on 4G
     return [self.selectedVoiceId hasPrefix:@"google_"] || [self isEdgeVoiceSelected];
 }
 
@@ -672,11 +712,13 @@
     [ws receiveMessageWithCompletionHandler:^(NSURLSessionWebSocketMessage *message, NSError *error) {
         if (token != self.sessionToken) {
             [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{ [self.activeTasks removeObject:ws]; });
             return;
         }
         if (error) {
             [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
             dispatch_async(dispatch_get_main_queue(), ^{
+                [self.activeTasks removeObject:ws];
                 if (completion) completion(mp3Data.length > 500 ? mp3Data : nil);
             });
             return;
@@ -692,6 +734,7 @@
                    [message.string containsString:@"Path:turn.end"]) {
             [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
             dispatch_async(dispatch_get_main_queue(), ^{
+                [self.activeTasks removeObject:ws];
                 if (mp3Data.length > 500) {
                     self.audioCache[@(idx)] = [mp3Data copy];
                     if (completion) completion(self.audioCache[@(idx)]);
@@ -733,7 +776,8 @@
     [req setValue:@"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0" forHTTPHeaderField:@"User-Agent"];
     [req setValue:@"chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold" forHTTPHeaderField:@"Origin"];
 
-    NSURLSessionWebSocketTask *ws = [[NSURLSession sharedSession] webSocketTaskWithRequest:req];
+    NSURLSessionWebSocketTask *ws = [self.ttsSession webSocketTaskWithRequest:req];
+    [self.activeTasks addObject:ws];
     [ws resume];
 
     NSString *cfg = @"Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n"
@@ -748,12 +792,20 @@
 
     [ws sendMessage:[[NSURLSessionWebSocketMessage alloc] initWithString:cfg] completionHandler:^(NSError *err1) {
         if (err1) {
-            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil); });
+            [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self.activeTasks removeObject:ws];
+                if (completion) completion(nil);
+            });
             return;
         }
         [ws sendMessage:[[NSURLSessionWebSocketMessage alloc] initWithString:ssml] completionHandler:^(NSError *err2) {
             if (err2) {
-                dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil); });
+                [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self.activeTasks removeObject:ws];
+                    if (completion) completion(nil);
+                });
                 return;
             }
             [self receiveEdgeWS:ws buffer:[NSMutableData data] index:idx token:token completion:completion];
@@ -782,20 +834,22 @@
     req.timeoutInterval = 8.0;
     [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15" forHTTPHeaderField:@"User-Agent"];
 
-    [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
-        if (token != self.sessionToken) return;
-        NSHTTPURLResponse *http = (NSHTTPURLResponse *)resp;
-        if (!err && http.statusCode == 200 && data.length > 500) {
-            dispatch_async(dispatch_get_main_queue(), ^{
+    __block NSURLSessionDataTask *task = nil;
+    task = [self.ttsSession dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (task) [self.activeTasks removeObject:task];
+            if (token != self.sessionToken) return;
+            NSHTTPURLResponse *http = (NSHTTPURLResponse *)resp;
+            if (!err && http.statusCode == 200 && data.length > 500) {
                 self.audioCache[@(idx)] = data;
                 if (completion) completion(data);
-            });
-        } else {
-            dispatch_async(dispatch_get_main_queue(), ^{
+            } else {
                 if (completion) completion(nil);
-            });
-        }
-    }] resume];
+            }
+        });
+    }];
+    [self.activeTasks addObject:task];
+    [task resume];
 }
 
 - (void)findScrollViewsInView:(UIView *)view out:(NSMutableArray<UIScrollView *> *)out {
@@ -881,8 +935,19 @@
 
 - (void)playCurrentChunk {
     if (self.currentChunk < 0 || self.currentChunk >= (NSInteger)self.chunks.count) {
+        if (self.sleepMinutes == -1) {
+            [self stopAndHidePlayer];
+            return;
+        }
         [self autoAdvancePageAndContinue];
         return;
+    }
+
+    // Evict old cached audio to keep memory minimal
+    for (NSNumber *k in [self.audioCache allKeys]) {
+        if (k.integerValue < self.currentChunk - 1 || k.integerValue > self.currentChunk + 3) {
+            [self.audioCache removeObjectForKey:k];
+        }
     }
 
     NSUInteger tok = self.sessionToken;
@@ -977,7 +1042,10 @@
 
     utt.rate = MIN(MAX(AVSpeechUtteranceDefaultSpeechRate * self.speedMultiplier, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate);
     [self.synthesizer speakUtterance:utt];
-    [self updateMiniPlayerUIWithState:@"Đang đọc" dotColor:[UIColor systemGreenColor]];
+    NSString *st = (self.netMode == 0 && self.isOnCellular && ([self.selectedVoiceId hasPrefix:@"edge_"] || [self.selectedVoiceId hasPrefix:@"google_"]))
+        ? @"Offline (4G)"
+        : @"Đang đọc";
+    [self updateMiniPlayerUIWithState:st dotColor:[UIColor systemGreenColor]];
 }
 
 #pragma mark - Delegates
@@ -1055,12 +1123,68 @@
 - (void)selectVoiceId:(NSString *)vid title:(NSString *)title {
     self.selectedVoiceId = vid;
     self.selectedVoiceTitle = title;
+    [[NSUserDefaults standardUserDefaults] setObject:vid forKey:@"VSToolsVoiceId"];
+    [[NSUserDefaults standardUserDefaults] setObject:title forKey:@"VSToolsVoiceTitle"];
     [self.audioCache removeAllObjects];
     [self stopAudioOnly];
     if (self.chunks.count > 0) {
+        NSString *joined = [self.chunks componentsJoinedByString:@"\n"];
+        [self buildChunksFromText:joined];
+        self.currentChunk = MIN(self.currentChunk, MAX(0, (NSInteger)self.chunks.count - 1));
         self.isPlaying = YES;
         [self playCurrentChunk];
     }
+}
+
+- (void)updateSleepButtonTitle {
+    if (!self.sleepBtn) return;
+    if (self.sleepMinutes == -1) {
+        [self.sleepBtn setTitle:@"Hết" forState:UIControlStateNormal];
+        self.sleepBtn.backgroundColor = [[UIColor systemPurpleColor] colorWithAlphaComponent:0.45];
+    } else if (self.sleepMinutes > 0 && self.sleepEndDate) {
+        NSTimeInterval rem = [self.sleepEndDate timeIntervalSinceNow];
+        NSInteger mins = MAX(1, (NSInteger)ceil(rem / 60.0));
+        [self.sleepBtn setTitle:[NSString stringWithFormat:@"%ldm", (long)mins] forState:UIControlStateNormal];
+        self.sleepBtn.backgroundColor = [[UIColor systemPurpleColor] colorWithAlphaComponent:0.45];
+    } else {
+        [self.sleepBtn setTitle:@"⏱" forState:UIControlStateNormal];
+        self.sleepBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+    }
+}
+
+- (void)cycleSleepTimerTapped {
+    if (self.sleepMinutes == 0) self.sleepMinutes = 15;
+    else if (self.sleepMinutes == 15) self.sleepMinutes = 30;
+    else if (self.sleepMinutes == 30) self.sleepMinutes = 45;
+    else if (self.sleepMinutes == 45) self.sleepMinutes = 60;
+    else if (self.sleepMinutes == 60) self.sleepMinutes = -1;
+    else self.sleepMinutes = 0;
+
+    [self.sleepCheckTimer invalidate];
+    self.sleepCheckTimer = nil;
+
+    if (self.sleepMinutes > 0) {
+        self.sleepEndDate = [NSDate dateWithTimeIntervalSinceNow:(self.sleepMinutes * 60.0)];
+        __weak typeof(self) weakSelf = self;
+        self.sleepCheckTimer = [NSTimer scheduledTimerWithTimeInterval:5.0 repeats:YES block:^(NSTimer *t) {
+            if (!weakSelf || !weakSelf.isPlaying || !weakSelf.sleepEndDate) {
+                [t invalidate];
+                return;
+            }
+            if ([weakSelf.sleepEndDate timeIntervalSinceNow] <= 0) {
+                [t invalidate];
+                weakSelf.sleepCheckTimer = nil;
+                weakSelf.sleepMinutes = 0;
+                weakSelf.sleepEndDate = nil;
+                [weakSelf stopAndHidePlayer];
+            } else {
+                [weakSelf updateSleepButtonTitle];
+            }
+        }];
+    } else {
+        self.sleepEndDate = nil;
+    }
+    [self updateSleepButtonTitle];
 }
 
 - (void)showVoiceDropdownTapped {
@@ -1114,6 +1238,10 @@
 
 - (void)stopAudioOnly {
     self.sessionToken++;
+    for (NSURLSessionTask *t in [self.activeTasks allObjects]) {
+        [t cancel];
+    }
+    [self.activeTasks removeAllObjects];
     if (self.audioPlayer) {
         self.audioPlayer.delegate = nil;
         [self.audioPlayer stop];
@@ -1132,9 +1260,14 @@
 
 - (void)stopAndHidePlayer {
     [self stopInternalOnly];
+    [self.sleepCheckTimer invalidate];
+    self.sleepCheckTimer = nil;
+    self.sleepEndDate = nil;
+    self.sleepMinutes = 0;
     [self.statusDot.layer removeAnimationForKey:@"pulse"];
     [self.chunks removeAllObjects];
     [self.audioCache removeAllObjects];
+    [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
     [UIView animateWithDuration:0.22 animations:^{
         self.miniPlayer.alpha = 0.0;
         self.miniPlayer.transform = CGAffineTransformMakeScale(0.94, 0.94);
@@ -1191,6 +1324,18 @@
         }]];
     }
 
+    NSString *netLabel = (self.netMode == 0) ? @"📡 Chế độ mạng: Chỉ Wi-Fi (4G → Offline)"
+                       : (self.netMode == 1) ? @"📡 Chế độ mạng: Luôn Online (Wi-Fi + 4G)"
+                                             : @"📡 Chế độ mạng: Chỉ Offline (0% Data / Ngủ)";
+    [sheet addAction:[UIAlertAction actionWithTitle:netLabel style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        self.netMode = (self.netMode + 1) % 3;
+        [[NSUserDefaults standardUserDefaults] setInteger:self.netMode forKey:@"VSToolsNetMode"];
+        NSString *desc = (self.netMode == 0) ? @"Chỉ dùng giọng Online (Edge/Google) khi có Wi-Fi. Khi dùng 4G sẽ tự chuyển sang giọng iOS Offline."
+                       : (self.netMode == 1) ? @"Luôn dùng giọng Online (Edge/Google) trên cả Wi-Fi và 4G."
+                                             : @"Chỉ dùng giọng iOS Offline (0% Data, tiết kiệm pin khi ngủ).";
+        [self showToast:desc];
+    }]];
+
     [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Flush Cache & Làm Mới App" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [self flushCacheAndRefreshUI:^{
             [self showToast:@"Đã xóa cache URLSession & WebView (giữ nguyên Cloudflare cookies)."];
@@ -1216,7 +1361,6 @@ static void VietSourceToolsEntry(void) {
                                                       object:nil
                                                        queue:[NSOperationQueue mainQueue]
                                                   usingBlock:^(NSNotification *note) {
-        [[NSURLCache sharedURLCache] removeAllCachedResponses];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [[VSToolsManager shared] installIfNeeded];
         });
