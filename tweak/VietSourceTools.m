@@ -43,8 +43,8 @@
 @property (nonatomic, strong) UIButton *sleepBtn;
 @property (nonatomic, strong) UIButton *expandBtn;
 @property (nonatomic, strong) UIView *expandedPanel;
-@property (nonatomic, strong) UIButton *rainBtn;
 @property (nonatomic, strong) UIButton *scrollBtn;
+@property (nonatomic, strong) UIButton *netBtn;
 @property (nonatomic, strong) UILabel *pitchLabel;
 @property (nonatomic, strong) UISlider *pitchSlider;
 @property (nonatomic, strong) UILabel *extraLabel;
@@ -55,12 +55,10 @@
 // TTS Engines & Voices
 @property (nonatomic, strong) AVSpeechSynthesizer *synthesizer;
 @property (nonatomic, strong) AVAudioPlayer *audioPlayer;
-@property (nonatomic, strong) AVAudioPlayer *rainPlayer;
-@property (nonatomic, assign) BOOL rainEnabled;
-@property (nonatomic, assign) float rainVolume;
 @property (nonatomic, assign) BOOL autoScrollEnabled;
 @property (nonatomic, assign) float scrollSpeed; // px/sec
 @property (nonatomic, strong) CADisplayLink *scrollLink;
+@property (nonatomic, weak) UIScrollView *cachedScrollView;
 @property (nonatomic, assign) CFTimeInterval lastScrollTs;
 @property (nonatomic, assign) BOOL isInBackground;
 @property (nonatomic, assign) BOOL remoteConfigured;
@@ -99,10 +97,10 @@
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         inst = [[VSToolsManager alloc] init];
-        inst.speedMultiplier = 1.0f;
+        float savedSpd = [[NSUserDefaults standardUserDefaults] floatForKey:@"VSToolsSpeed"];
+        inst.speedMultiplier = (savedSpd >= 1.0f && savedSpd <= 3.0f) ? savedSpd : 1.5f;
         inst.pitchMultiplier = 1.0f;
         inst.ttsVolume = 1.0f;
-        inst.rainVolume = 0.25f;
         inst.scrollSpeed = 36.0f;
         inst.selectedVoiceId = [[NSUserDefaults standardUserDefaults] stringForKey:@"VSToolsVoiceId"] ?: @"edge_hoaimy";
         inst.selectedVoiceTitle = [[NSUserDefaults standardUserDefaults] stringForKey:@"VSToolsVoiceTitle"] ?: @"Hoài My (Edge)";
@@ -122,6 +120,22 @@
             if (inst.autoScrollEnabled && inst.scrollLink) {
                 inst.lastScrollTs = 0;
                 inst.scrollLink.paused = NO;
+            }
+        }];
+        [[NSNotificationCenter defaultCenter] addObserverForName:AVAudioSessionInterruptionNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
+            NSInteger type = [n.userInfo[AVAudioSessionInterruptionTypeKey] integerValue];
+            if (type == AVAudioSessionInterruptionTypeBegan) {
+                if (inst.isPlaying && !inst.isPaused) {
+                    if (inst.audioPlayer.isPlaying) [inst.audioPlayer pause];
+                    if (inst.synthesizer.isSpeaking) [inst.synthesizer pauseSpeakingAtBoundary:AVSpeechBoundaryWord];
+                }
+            } else if (type == AVAudioSessionInterruptionTypeEnded) {
+                NSUInteger opts = [n.userInfo[AVAudioSessionInterruptionOptionKey] unsignedIntegerValue];
+                if (inst.isPlaying && !inst.isPaused && (opts & AVAudioSessionInterruptionOptionShouldResume)) {
+                    [[AVAudioSession sharedInstance] setActive:YES error:nil];
+                    if (inst.audioPlayer) [inst.audioPlayer play];
+                    else if (inst.synthesizer.isPaused) [inst.synthesizer continueSpeaking];
+                }
             }
         }];
 
@@ -278,7 +292,7 @@
     UIButton *prevBtn = [self makePillButton:@"⏮" frame:CGRectMake(10, ctrlY, 28, 28) action:@selector(prevChunkTapped)];
     UIButton *playBtn = [self makePillButton:@"⏸" frame:CGRectMake(41, ctrlY, 32, 28) action:@selector(togglePlayPauseTapped)];
     UIButton *nextBtn = [self makePillButton:@"⏭" frame:CGRectMake(76, ctrlY, 28, 28) action:@selector(nextChunkTapped)];
-    UIButton *spdBtn  = [self makePillButton:@"1.0x" frame:CGRectMake(107, ctrlY, 40, 28) action:@selector(cycleSpeedTapped)];
+    UIButton *spdBtn  = [self makePillButton:[NSString stringWithFormat:@"%.2gx", self.speedMultiplier] frame:CGRectMake(107, ctrlY, 40, 28) action:@selector(cycleSpeedTapped)];
     UIButton *autoB   = [self makePillButton:@"Auto" frame:CGRectMake(150, ctrlY, 40, 28) action:@selector(toggleAutoNextTapped)];
     UIButton *slpBtn  = [self makePillButton:@"⏱" frame:CGRectMake(193, ctrlY, 46, 28) action:@selector(cycleSleepTimerTapped)];
     UIButton *vBtn    = [self makePillButton:@"Giọng ▾" frame:CGRectMake(242, ctrlY, w - 252, 28) action:@selector(showVoiceDropdownTapped)];
@@ -314,7 +328,7 @@
     self.volumeSlider = slider;
 
     // Expandable panel (hidden in compact mode)
-    UIView *exp = [[UIView alloc] initWithFrame:CGRectMake(0, 132, w, 132)];
+    UIView *exp = [[UIView alloc] initWithFrame:CGRectMake(0, 132, w, 108)];
     exp.hidden = YES;
     exp.alpha = 0.0;
 
@@ -322,17 +336,16 @@
     sep.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.14];
     [exp addSubview:sep];
 
-    CGFloat bw = (w - 35.0) / 4.0;
-    UIButton *rBtn = [self makePillButton:@"🌧 Mưa" frame:CGRectMake(10, 8, bw, 30) action:@selector(toggleRainTapped)];
-    UIButton *sBtn = [self makePillButton:@"📜 Cuộn" frame:CGRectMake(15 + bw, 8, bw, 30) action:@selector(toggleAutoScrollTapped)];
-    UIButton *tBtn = [self makePillButton:@"🌐 Dịch" frame:CGRectMake(20 + bw * 2, 8, bw, 30) action:@selector(translateVisibleTapped)];
-    UIButton *eBtn = [self makePillButton:@"💾 MP3" frame:CGRectMake(25 + bw * 3, 8, bw, 30) action:@selector(exportMP3Tapped)];
-    [exp addSubview:rBtn];
+    CGFloat bw = (w - 30.0) / 3.0;
+    UIButton *sBtn = [self makePillButton:@"📜 Cuộn" frame:CGRectMake(10, 8, bw, 30) action:@selector(toggleAutoScrollTapped)];
+    NSString *netTitle = (self.netMode == 0) ? @"📡 Wi-Fi" : (self.netMode == 1) ? @"📡 4G+WiFi" : @"📡 Offline";
+    UIButton *nBtn = [self makePillButton:netTitle frame:CGRectMake(15 + bw, 8, bw, 30) action:@selector(cycleNetModeTapped)];
+    UIButton *rldBtn = [self makePillButton:@"🔄 Reload" frame:CGRectMake(20 + bw * 2, 8, bw, 30) action:@selector(quickReloadTapped)];
     [exp addSubview:sBtn];
-    [exp addSubview:tBtn];
-    [exp addSubview:eBtn];
-    self.rainBtn = rBtn;
+    [exp addSubview:nBtn];
+    [exp addSubview:rldBtn];
     self.scrollBtn = sBtn;
+    self.netBtn = nBtn;
 
     UILabel *pLbl = [[UILabel alloc] initWithFrame:CGRectMake(12, 46, 98, 20)];
     pLbl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
@@ -367,12 +380,6 @@
     [exSl addTarget:self action:@selector(extraSliderChanged:) forControlEvents:UIControlEventValueChanged];
     [exp addSubview:exSl];
     self.extraSlider = exSl;
-
-    UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(12, 106, w - 24, 18)];
-    hint.font = [UIFont systemFontOfSize:10];
-    hint.textColor = [UIColor colorWithWhite:0.58 alpha:1.0];
-    hint.text = @"Chạm giữ đoạn văn để đọc từ đó · Khóa màn hình vẫn nghe qua AirPods";
-    [exp addSubview:hint];
 
     [card addSubview:exp];
     self.expandedPanel = exp;
@@ -1286,8 +1293,12 @@
 - (void)cycleSpeedTapped {
     if (self.speedMultiplier < 1.1f) self.speedMultiplier = 1.25f;
     else if (self.speedMultiplier < 1.4f) self.speedMultiplier = 1.5f;
+    else if (self.speedMultiplier < 1.8f) self.speedMultiplier = 2.0f;
+    else if (self.speedMultiplier < 2.3f) self.speedMultiplier = 2.5f;
+    else if (self.speedMultiplier < 2.8f) self.speedMultiplier = 3.0f;
     else self.speedMultiplier = 1.0f;
 
+    [[NSUserDefaults standardUserDefaults] setFloat:self.speedMultiplier forKey:@"VSToolsSpeed"];
     if (self.audioPlayer) self.audioPlayer.rate = self.speedMultiplier;
     [self updateMiniPlayerUIWithState:(self.isPaused ? @"Tạm dừng" : @"Đang đọc")
                              dotColor:(self.isPaused ? [UIColor systemOrangeColor] : [UIColor systemGreenColor])];
@@ -1446,7 +1457,6 @@
     self.sleepCheckTimer = nil;
     self.sleepEndDate = nil;
     self.sleepMinutes = 0;
-    [self stopRainAudio];
     [self stopAutoScroll];
     [self clearHighlightInWebView];
     [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = nil;
@@ -1536,14 +1546,17 @@
         "var t=(el.innerText||'').trim();"
         "if(t.indexOf(n)!==-1){"
         "el.classList.add('vs-tts-hl');"
-        "el.style.transition='background 0.25s ease';"
         "el.style.background='rgba(255,59,48,0.20)';"
         "el.style.borderRadius='4px';"
         "el.scrollIntoView({behavior:'smooth',block:'center'});"
         "break;}}}catch(e){}})()", needle];
+    WKWebView *bestWV = nil;
+    CGFloat bestArea = 0;
     for (WKWebView *wv in wvs) {
-        [wv evaluateJavaScript:js completionHandler:nil];
+        CGFloat area = wv.bounds.size.width * wv.bounds.size.height;
+        if (area > bestArea) { bestArea = area; bestWV = wv; }
     }
+    if (bestWV) [bestWV evaluateJavaScript:js completionHandler:nil];
 }
 
 - (void)clearHighlightInWebView {
@@ -1560,7 +1573,7 @@
 - (void)toggleExpandPlayerTapped {
     self.isExpanded = !self.isExpanded;
     [self.expandBtn setTitle:(self.isExpanded ? @"⤡" : @"⤢") forState:UIControlStateNormal];
-    CGFloat targetH = self.isExpanded ? 264.0 : 132.0;
+    CGFloat targetH = self.isExpanded ? 240.0 : 132.0;
     CGRect f = self.miniPlayer.frame;
     CGFloat delta = targetH - f.size.height;
     f.size.height = targetH;
@@ -1582,85 +1595,26 @@
 }
 
 - (void)extraSliderChanged:(UISlider *)sender {
-    if (self.rainEnabled) {
-        self.rainVolume = sender.value / 150.0f; // map 10..120 -> ~0.06..0.80
-        if (self.rainPlayer) self.rainPlayer.volume = self.rainVolume;
-        self.extraLabel.text = [NSString stringWithFormat:@"🌧 Mưa: %d%%", (int)llroundf(self.rainVolume * 100.0f)];
-    } else {
-        self.scrollSpeed = sender.value;
-        self.extraLabel.text = [NSString stringWithFormat:@"📜 Cuộn: %dpx/s", (int)llroundf(self.scrollSpeed)];
-    }
+    self.scrollSpeed = sender.value;
+    self.extraLabel.text = [NSString stringWithFormat:@"📜 Cuộn: %dpx/s", (int)llroundf(self.scrollSpeed)];
 }
 
-- (NSData *)generateSoftRainWavData {
-    uint32_t sampleRate = 22050;
-    uint32_t seconds = 3;
-    uint32_t numSamples = sampleRate * seconds;
-    uint32_t dataSize = numSamples * 2;
-    NSMutableData *wav = [NSMutableData dataWithCapacity:(44 + dataSize)];
-    uint32_t chunkSize = 36 + dataSize;
-    uint16_t audioFmt = 1, numCh = 1, bits = 16;
-    uint32_t byteRate = sampleRate * 2;
-    uint16_t blockAlign = 2;
-    uint32_t sub1 = 16;
-
-    [wav appendBytes:"RIFF" length:4]; [wav appendBytes:&chunkSize length:4];
-    [wav appendBytes:"WAVEfmt " length:8]; [wav appendBytes:&sub1 length:4];
-    [wav appendBytes:&audioFmt length:2]; [wav appendBytes:&numCh length:2];
-    [wav appendBytes:&sampleRate length:4]; [wav appendBytes:&byteRate length:4];
-    [wav appendBytes:&blockAlign length:2]; [wav appendBytes:&bits length:2];
-    [wav appendBytes:"data" length:4]; [wav appendBytes:&dataSize length:4];
-
-    // Simple pink-ish filtered noise for gentle rain ambience
-    float b0 = 0, b1 = 0, b2 = 0;
-    uint32_t seed = 133742;
-    for (uint32_t i = 0; i < numSamples; i++) {
-        seed = seed * 1664525u + 1013904223u;
-        float white = ((float)(seed >> 16) / 32768.0f) - 1.0f;
-        b0 = 0.997f * b0 + white * 0.029f;
-        b1 = 0.985f * b1 + white * 0.032f;
-        b2 = 0.950f * b2 + white * 0.048f;
-        float sample = (b0 + b1 + b2 + white * 0.08f) * 0.35f;
-        int16_t pcm = (int16_t)fmaxf(-32767.0f, fminf(32767.0f, sample * 32767.0f));
-        [wav appendBytes:&pcm length:2];
-    }
-    return wav;
+- (void)cycleNetModeTapped {
+    self.netMode = (self.netMode + 1) % 3;
+    [[NSUserDefaults standardUserDefaults] setInteger:self.netMode forKey:@"VSToolsNetMode"];
+    NSString *netTitle = (self.netMode == 0) ? @"📡 Wi-Fi" : (self.netMode == 1) ? @"📡 4G+WiFi" : @"📡 Offline";
+    [self.netBtn setTitle:netTitle forState:UIControlStateNormal];
 }
 
-- (void)stopRainAudio {
-    self.rainEnabled = NO;
-    if (self.rainPlayer) {
-        [self.rainPlayer stop];
-        self.rainPlayer = nil;
-    }
-    self.rainBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
-}
-
-- (void)toggleRainTapped {
-    if (self.rainEnabled) {
-        [self stopRainAudio];
-        self.extraLabel.text = [NSString stringWithFormat:@"📜 Cuộn: %dpx/s", (int)llroundf(self.scrollSpeed)];
-        self.extraSlider.value = self.scrollSpeed;
-        return;
-    }
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeSpokenAudio options:AVAudioSessionCategoryOptionMixWithOthers error:nil];
-    [[AVAudioSession sharedInstance] setActive:YES error:nil];
-    NSData *wav = [self generateSoftRainWavData];
-    self.rainPlayer = [[AVAudioPlayer alloc] initWithData:wav error:nil];
-    if (self.rainPlayer) {
-        self.rainPlayer.numberOfLoops = -1;
-        self.rainPlayer.volume = self.rainVolume;
-        [self.rainPlayer prepareToPlay];
-        [self.rainPlayer play];
-        self.rainEnabled = YES;
-        self.rainBtn.backgroundColor = [[UIColor systemTealColor] colorWithAlphaComponent:0.42];
-        self.extraLabel.text = [NSString stringWithFormat:@"🌧 Mưa: %d%%", (int)llroundf(self.rainVolume * 100.0f)];
-        self.extraSlider.value = MIN(120.0f, MAX(10.0f, self.rainVolume * 150.0f));
-    }
+- (void)quickReloadTapped {
+    [self reloadCurrentScreenKeepingCache:^{
+        [self updateMiniPlayerUIWithState:@"Đã làm mới" dotColor:[UIColor systemTealColor]];
+    }];
 }
 
 - (void)stopAutoScroll {
     self.autoScrollEnabled = NO;
+    self.cachedScrollView = nil;
     if (self.scrollLink) {
         [self.scrollLink invalidate];
         self.scrollLink = nil;
@@ -1673,25 +1627,6 @@
         [self stopAutoScroll];
         return;
     }
-    self.autoScrollEnabled = YES;
-    self.lastScrollTs = 0;
-    self.scrollLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(onScrollTick:)];
-    if (@available(iOS 15.0, *)) {
-        self.scrollLink.preferredFrameRateRange = CAFrameRateRangeMake(20, 30, 30);
-    }
-    [self.scrollLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
-    self.scrollBtn.backgroundColor = [[UIColor systemGreenColor] colorWithAlphaComponent:0.42];
-    self.extraLabel.text = [NSString stringWithFormat:@"📜 Cuộn: %dpx/s", (int)llroundf(self.scrollSpeed)];
-    self.extraSlider.value = self.scrollSpeed;
-}
-
-- (void)onScrollTick:(CADisplayLink *)link {
-    if (!self.autoScrollEnabled || self.isInBackground) return;
-    if (self.lastScrollTs == 0) { self.lastScrollTs = link.timestamp; return; }
-    CFTimeInterval dt = link.timestamp - self.lastScrollTs;
-    self.lastScrollTs = link.timestamp;
-    if (dt <= 0 || dt > 0.2) return;
-
     UIWindow *appWin = [self appContentWindow];
     UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
     NSMutableArray<UIScrollView *> *scrolls = [NSMutableArray array];
@@ -1704,6 +1639,26 @@
         }
     }
     if (!best) return;
+    self.cachedScrollView = best;
+    self.autoScrollEnabled = YES;
+    self.lastScrollTs = 0;
+    self.scrollLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(onScrollTick:)];
+    if (@available(iOS 15.0, *)) {
+        self.scrollLink.preferredFrameRateRange = CAFrameRateRangeMake(20, 30, 30);
+    }
+    [self.scrollLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+    self.scrollBtn.backgroundColor = [[UIColor systemGreenColor] colorWithAlphaComponent:0.42];
+}
+
+- (void)onScrollTick:(CADisplayLink *)link {
+    if (!self.autoScrollEnabled || self.isInBackground) return;
+    UIScrollView *best = self.cachedScrollView;
+    if (!best || !best.window) { [self stopAutoScroll]; return; }
+    if (self.lastScrollTs == 0) { self.lastScrollTs = link.timestamp; return; }
+    CFTimeInterval dt = link.timestamp - self.lastScrollTs;
+    self.lastScrollTs = link.timestamp;
+    if (dt <= 0 || dt > 0.2) return;
+
     CGFloat maxY = MAX(0, best.contentSize.height - best.bounds.size.height);
     CGFloat nextY = best.contentOffset.y + (self.scrollSpeed * (CGFloat)dt);
     if (nextY >= maxY) {
@@ -1712,88 +1667,6 @@
     } else {
         [best setContentOffset:CGPointMake(best.contentOffset.x, nextY) animated:NO];
     }
-}
-
-- (void)translateVisibleTapped {
-    [self extractVisibleTextWithCompletion:^(NSString *text, NSString *debugInfo) {
-        NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (trimmed.length == 0) {
-            dispatch_async(dispatch_get_main_queue(), ^{ [self showToast:@"Không tìm thấy chữ trên màn hình để dịch."]; });
-            return;
-        }
-        NSString *sample = [trimmed substringToIndex:MIN((NSUInteger)1600, trimmed.length)];
-        NSString *enc = [sample stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-        NSString *urlStr = [NSString stringWithFormat:@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=%@", enc];
-        NSURL *url = [NSURL URLWithString:urlStr];
-        if (!url) return;
-        [[self.ttsSession dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
-            if (err || !data) {
-                dispatch_async(dispatch_get_main_queue(), ^{ [self showToast:@"Lỗi dịch văn bản."]; });
-                return;
-            }
-            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-            NSMutableString *translated = [NSMutableString string];
-            if ([json isKindOfClass:[NSArray class]] && ((NSArray *)json).count > 0) {
-                NSArray *segs = json[0];
-                if ([segs isKindOfClass:[NSArray class]]) {
-                    for (id seg in segs) {
-                        if ([seg isKindOfClass:[NSArray class]] && ((NSArray *)seg).count > 0 && [seg[0] isKindOfClass:[NSString class]]) {
-                            [translated appendString:seg[0]];
-                        }
-                    }
-                }
-            }
-            dispatch_async(dispatch_get_main_queue(), ^{
-                UIViewController *presenter = self.overlayWindow.rootViewController;
-                if (!presenter) return;
-                UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Bản dịch Tiếng Việt"
-                                                                               message:(translated.length > 0 ? translated : @"Không dịch được nội dung.")
-                                                                        preferredStyle:UIAlertControllerStyleAlert];
-                [ac addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleDefault handler:nil]];
-                [presenter presentViewController:ac animated:YES completion:nil];
-            });
-        }] resume];
-    }];
-}
-
-- (void)exportMP3ChunkAtIndex:(NSInteger)idx buffer:(NSMutableData *)combined token:(NSUInteger)tok {
-    if (tok != self.sessionToken) return;
-    if (idx >= (NSInteger)self.chunks.count) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (combined.length < 1000) {
-                [self showToast:@"Không tải được dữ liệu MP3 (hãy dùng giọng Edge hoặc Google)."];
-                return;
-            }
-            NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"VietSource_Audio.mp3"];
-            [combined writeToFile:outPath atomically:YES];
-            NSURL *fileURL = [NSURL fileURLWithPath:outPath];
-            UIViewController *presenter = self.overlayWindow.rootViewController;
-            if (presenter) {
-                UIActivityViewController *av = [[UIActivityViewController alloc] initWithActivityItems:@[fileURL] applicationActivities:nil];
-                if (av.popoverPresentationController && self.miniPlayer) {
-                    av.popoverPresentationController.sourceView = self.miniPlayer;
-                    av.popoverPresentationController.sourceRect = self.miniPlayer.bounds;
-                }
-                [presenter presentViewController:av animated:YES completion:nil];
-            }
-            [self updateMiniPlayerUIWithState:@"Đã xuất MP3" dotColor:[UIColor systemGreenColor]];
-        });
-        return;
-    }
-    __weak typeof(self) weakSelf = self;
-    [self fetchEdgeTTSForIndex:idx token:tok completion:^(NSData *mp3) {
-        if (mp3) [combined appendData:mp3];
-        [weakSelf exportMP3ChunkAtIndex:(idx + 1) buffer:combined token:tok];
-    }];
-}
-
-- (void)exportMP3Tapped {
-    if (self.chunks.count == 0) {
-        [self showToast:@"Hãy mở một chương truyện và bấm đọc trước khi lưu MP3."];
-        return;
-    }
-    [self updateMiniPlayerUIWithState:@"Đang ghép MP3" dotColor:[UIColor systemBlueColor]];
-    [self exportMP3ChunkAtIndex:0 buffer:[NSMutableData data] token:self.sessionToken];
 }
 
 #pragma mark - Cache & Menu
