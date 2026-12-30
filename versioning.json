@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T06:48:26.989Z",
+  "buildTime": "2026-12-30T06:50:01.268Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -43,36 +43,21 @@
       "id": "AllPornComic"
     },
     {
-      "version": "1.0.4",
+      "version": "1.0.5",
       "name": "BaoTangTruyen",
       "icon": "icon.png",
       "description": "Extension đọc truyện tranh Manga, Manhwa, Manhua, Comic từ baotangtruyen.vip",
       "contentRating": "MATURE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
           "backgroundColor": "#1E40AF",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Manga",
-          "backgroundColor": "#15803d",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Manhwa",
-          "backgroundColor": "#15803d",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Manhua",
-          "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         },
         {
@@ -84,23 +69,23 @@
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "BaoTangTruyen"
     },
     {
-      "version": "1.0.8",
+      "version": "1.0.9",
       "name": "BatCave",
       "icon": "icon.png",
       "description": "Extension for BatCave.biz - Read Western Comics (Marvel, DC, Indie) Online",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "English",
@@ -116,9 +101,9 @@
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "BatCave"
     },
@@ -773,17 +758,20 @@
       "id": "TruyenHH"
     },
     {
-      "version": "1.1.11",
+      "version": "1.1.12",
       "name": "TruyenQQ",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TruyenQQ.",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois/"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -792,15 +780,16 @@
         },
         {
           "label": "Recommended",
-          "backgroundColor": "#1E40AF",
+          "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
-        64
+        64,
+        32,
+        16
       ],
       "id": "TruyenQQ"
     },
@@ -1001,17 +990,17 @@
       "id": "XaLoSach"
     },
     {
-      "version": "1.0.7",
+      "version": "1.0.8",
       "name": "ZetTruyen",
       "icon": "icon.png",
       "description": "Extension đọc truyện tranh Manhwa online từ ZetTruyen.",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -1027,9 +1016,9 @@
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "ZetTruyen"
     }
