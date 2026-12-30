@@ -788,9 +788,10 @@
     NSError *audioErr = nil;
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
                                             mode:AVAudioSessionModeSpokenAudio
-                                         options:AVAudioSessionCategoryOptionDuckOthers
+                                         options:0
                                            error:&audioErr];
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
+    [[UIApplication sharedApplication] beginReceivingRemoteControlEvents];
 
     [self setupRemoteCommandsOnce];
     self.sessionToken++;
@@ -1460,6 +1461,8 @@
     [self stopAutoScroll];
     [self clearHighlightInWebView];
     [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = nil;
+    [MPNowPlayingInfoCenter defaultCenter].playbackState = MPNowPlayingPlaybackStateStopped;
+    [[UIApplication sharedApplication] endReceivingRemoteControlEvents];
     [self.statusDot.layer removeAnimationForKey:@"pulse"];
     [self.chunks removeAllObjects];
     [self.audioCache removeAllObjects];
@@ -1479,7 +1482,13 @@
 - (void)setupRemoteCommandsOnce {
     if (self.remoteConfigured) return;
     self.remoteConfigured = YES;
+    [[UIApplication sharedApplication] beginReceivingRemoteControlEvents];
     MPRemoteCommandCenter *cc = [MPRemoteCommandCenter sharedCommandCenter];
+    cc.playCommand.enabled = YES;
+    cc.pauseCommand.enabled = YES;
+    cc.togglePlayPauseCommand.enabled = YES;
+    cc.nextTrackCommand.enabled = YES;
+    cc.previousTrackCommand.enabled = YES;
     __weak typeof(self) weakSelf = self;
     [cc.playCommand addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *e) {
         if (weakSelf.isPaused) [weakSelf togglePlayPauseTapped];
@@ -1512,7 +1521,12 @@
     info[MPMediaItemPropertyTitle] = [snip substringToIndex:MIN((NSUInteger)60, snip.length)];
     info[MPMediaItemPropertyArtist] = [NSString stringWithFormat:@"VietSource · %@ (%ld/%lu)",
                                        self.selectedVoiceTitle ?: @"TTS", (long)(self.currentChunk + 1), (unsigned long)self.chunks.count];
+    NSTimeInterval dur = self.audioPlayer ? self.audioPlayer.duration : 10.0;
+    NSTimeInterval cur = self.audioPlayer ? self.audioPlayer.currentTime : 0.0;
+    info[MPMediaItemPropertyPlaybackDuration] = @(MAX(1.0, dur));
+    info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(cur);
     info[MPNowPlayingInfoPropertyPlaybackRate] = self.isPaused ? @0.0 : @(self.speedMultiplier);
+    [MPNowPlayingInfoCenter defaultCenter].playbackState = self.isPaused ? MPNowPlayingPlaybackStatePaused : MPNowPlayingPlaybackStatePlaying;
     [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = info;
 }
 
