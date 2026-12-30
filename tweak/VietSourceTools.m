@@ -41,7 +41,25 @@ static void VSInstallURLSessionCacheBypass(void) {
     }
 }
 
+@interface VSOverlayWindow : UIWindow
+@property (nonatomic, weak) UIView *interactiveView;
+@end
+
+@implementation VSOverlayWindow
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    if (self.rootViewController.presentedViewController != nil) {
+        return hit;
+    }
+    if (self.interactiveView && !self.interactiveView.hidden && [hit isDescendantOfView:self.interactiveView]) {
+        return hit;
+    }
+    return nil;
+}
+@end
+
 @interface VSToolsManager : NSObject <AVSpeechSynthesizerDelegate>
+@property (nonatomic, strong) VSOverlayWindow *overlayWindow;
 @property (nonatomic, strong) UIButton *floatingBtn;
 @property (nonatomic, strong) AVSpeechSynthesizer *synthesizer;
 @property (nonatomic, assign) float speechRate;
@@ -50,6 +68,7 @@ static void VSInstallURLSessionCacheBypass(void) {
 @property (nonatomic, assign) BOOL installed;
 + (instancetype)shared;
 - (void)installIfNeeded;
+- (void)bringToFrontIfNeeded;
 @end
 
 @implementation VSToolsManager
@@ -65,45 +84,58 @@ static void VSInstallURLSessionCacheBypass(void) {
     return inst;
 }
 
-- (UIWindow *)activeKeyWindow {
+- (UIWindowScene *)activeWindowScene {
     for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
         if (scene.activationState == UISceneActivationStateForegroundActive &&
             [scene isKindOfClass:[UIWindowScene class]]) {
-            UIWindowScene *ws = (UIWindowScene *)scene;
-            for (UIWindow *w in ws.windows) {
-                if (w.isKeyWindow) return w;
-            }
-            if (ws.windows.count > 0) return ws.windows.firstObject;
+            return (UIWindowScene *)scene;
+        }
+    }
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            return (UIWindowScene *)scene;
         }
     }
     return nil;
 }
 
-- (UIViewController *)topViewControllerFrom:(UIViewController *)root {
-    if (!root) return nil;
-    while (root.presentedViewController) {
-        root = root.presentedViewController;
+- (UIWindow *)appContentWindow {
+    UIWindowScene *ws = [self activeWindowScene];
+    if (!ws) return nil;
+    for (UIWindow *w in ws.windows) {
+        if (w != self.overlayWindow && !w.hidden && w.isKeyWindow) return w;
     }
-    if ([root isKindOfClass:[UINavigationController class]]) {
-        return [self topViewControllerFrom:((UINavigationController *)root).topViewController];
+    for (UIWindow *w in ws.windows) {
+        if (w != self.overlayWindow && !w.hidden) return w;
     }
-    if ([root isKindOfClass:[UITabBarController class]]) {
-        return [self topViewControllerFrom:((UITabBarController *)root).selectedViewController];
-    }
-    return root;
+    return nil;
 }
 
 - (void)installIfNeeded {
-    if (self.installed) return;
-    UIWindow *win = [self activeKeyWindow];
-    if (!win) return;
+    if (self.installed) {
+        [self bringToFrontIfNeeded];
+        return;
+    }
+    UIWindowScene *ws = [self activeWindowScene];
+    if (!ws) return;
     self.installed = YES;
 
+    VSOverlayWindow *ov = [[VSOverlayWindow alloc] initWithWindowScene:ws];
+    ov.frame = ws.coordinateSpace.bounds;
+    ov.windowLevel = UIWindowLevelAlert + 100;
+    ov.backgroundColor = [UIColor clearColor];
+    ov.opaque = NO;
+
+    UIViewController *rootVC = [[UIViewController alloc] init];
+    rootVC.view.backgroundColor = [UIColor clearColor];
+    ov.rootViewController = rootVC;
+    ov.hidden = NO;
+
     UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
-    btn.frame = CGRectMake(win.bounds.size.width - 54, win.bounds.size.height - 150, 42, 42);
+    btn.frame = CGRectMake(ov.bounds.size.width - 54, ov.bounds.size.height - 150, 42, 42);
     btn.layer.cornerRadius = 21;
-    btn.backgroundColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.85];
-    btn.layer.borderColor = [[UIColor whiteColor] colorWithAlphaComponent:0.4].CGColor;
+    btn.backgroundColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.88];
+    btn.layer.borderColor = [[UIColor whiteColor] colorWithAlphaComponent:0.45].CGColor;
     btn.layer.borderWidth = 1.0;
     [btn setTitle:@"VS" forState:UIControlStateNormal];
     [btn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
@@ -114,13 +146,42 @@ static void VSInstallURLSessionCacheBypass(void) {
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleDrag:)];
     [btn addGestureRecognizer:pan];
 
-    [win addSubview:btn];
-    self.floatingBtn = btn;
+    [rootVC.view addSubview:btn];
+    ov.interactiveView = btn;
 
-    UITapGestureRecognizer *tripleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleButton)];
-    tripleTap.numberOfTouchesRequired = 3;
-    tripleTap.cancelsTouchesInView = NO;
-    [win addGestureRecognizer:tripleTap];
+    self.overlayWindow = ov;
+    self.floatingBtn = btn;
+    [self attachToggleGestureToAppWindows];
+}
+
+- (void)attachToggleGestureToAppWindows {
+    UIWindowScene *ws = [self activeWindowScene];
+    if (!ws) return;
+    for (UIWindow *w in ws.windows) {
+        if (w == self.overlayWindow) continue;
+        BOOL already = NO;
+        for (UIGestureRecognizer *gr in w.gestureRecognizers) {
+            if ([gr.name isEqualToString:@"VSToggle3Tap"]) { already = YES; break; }
+        }
+        if (!already) {
+            UITapGestureRecognizer *tripleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleButton)];
+            tripleTap.numberOfTouchesRequired = 3;
+            tripleTap.cancelsTouchesInView = NO;
+            tripleTap.name = @"VSToggle3Tap";
+            [w addGestureRecognizer:tripleTap];
+        }
+    }
+}
+
+- (void)bringToFrontIfNeeded {
+    if (!self.overlayWindow) return;
+    UIWindowScene *ws = [self activeWindowScene];
+    if (ws && self.overlayWindow.windowScene != ws) {
+        self.overlayWindow.windowScene = ws;
+    }
+    self.overlayWindow.windowLevel = UIWindowLevelAlert + 100;
+    self.overlayWindow.hidden = NO;
+    [self attachToggleGestureToAppWindows];
 }
 
 - (void)handleDrag:(UIPanGestureRecognizer *)pan {
@@ -136,6 +197,7 @@ static void VSInstallURLSessionCacheBypass(void) {
 
 - (void)toggleButton {
     self.floatingBtn.hidden = !self.floatingBtn.hidden;
+    [self bringToFrontIfNeeded];
 }
 
 - (void)findWebViewsInView:(UIView *)view out:(NSMutableArray<WKWebView *> *)out {
@@ -171,29 +233,35 @@ static void VSInstallURLSessionCacheBypass(void) {
 }
 
 - (void)extractVisibleTextWithCompletion:(void (^)(NSString * _Nullable text))completion {
-    UIWindow *win = [self activeKeyWindow];
-    if (!win) { completion(nil); return; }
+    UIWindowScene *ws = [self activeWindowScene];
+    if (!ws) { completion(nil); return; }
 
     NSMutableArray<WKWebView *> *webViews = [NSMutableArray array];
-    [self findWebViewsInView:win out:webViews];
+    for (UIWindow *w in ws.windows.reverseObjectEnumerator) {
+        if (w == self.overlayWindow || w.hidden) continue;
+        [self findWebViewsInView:w out:webViews];
+    }
     for (WKWebView *wv in webViews.reverseObjectEnumerator) {
         if (!wv.hidden && wv.alpha > 0.01 && wv.bounds.size.height > 100) {
             [wv evaluateJavaScript:@"document.body ? document.body.innerText : ''" completionHandler:^(id result, NSError *error) {
                 if ([result isKindOfClass:[NSString class]] && ((NSString *)result).length > 30) {
                     completion((NSString *)result);
                 } else {
-                    completion([self fallbackTextViewTextInWindow:win]);
+                    completion([self fallbackTextViewTextInScene:ws]);
                 }
             }];
             return;
         }
     }
-    completion([self fallbackTextViewTextInWindow:win]);
+    completion([self fallbackTextViewTextInScene:ws]);
 }
 
-- (NSString *)fallbackTextViewTextInWindow:(UIWindow *)win {
+- (NSString *)fallbackTextViewTextInScene:(UIWindowScene *)ws {
     NSMutableArray<UITextView *> *tvs = [NSMutableArray array];
-    [self findTextViewsInView:win out:tvs];
+    for (UIWindow *w in ws.windows) {
+        if (w == self.overlayWindow || w.hidden) continue;
+        [self findTextViewsInView:w out:tvs];
+    }
     NSString *best = @"";
     for (UITextView *tv in tvs) {
         if (tv.text.length > best.length) best = tv.text;
@@ -256,18 +324,16 @@ static void VSInstallURLSessionCacheBypass(void) {
 }
 
 - (void)showToast:(NSString *)msg {
-    UIWindow *win = [self activeKeyWindow];
-    UIViewController *top = [self topViewControllerFrom:win.rootViewController];
-    if (!top) return;
+    UIViewController *presenter = self.overlayWindow.rootViewController;
+    if (!presenter) return;
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"VietSource Tools" message:msg preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-    [top presentViewController:ac animated:YES completion:nil];
+    [presenter presentViewController:ac animated:YES completion:nil];
 }
 
 - (void)showMenu {
-    UIWindow *win = [self activeKeyWindow];
-    UIViewController *top = [self topViewControllerFrom:win.rootViewController];
-    if (!top) return;
+    UIViewController *presenter = self.overlayWindow.rootViewController;
+    if (!presenter) return;
 
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"VietSource Tools"
                                                                    message:@"Đã tự động chặn cache GitHub Pages (kéo Refresh là nhận update ngay)"
@@ -314,7 +380,7 @@ static void VSInstallURLSessionCacheBypass(void) {
         sheet.popoverPresentationController.sourceView = self.floatingBtn;
         sheet.popoverPresentationController.sourceRect = self.floatingBtn.bounds;
     }
-    [top presentViewController:sheet animated:YES completion:nil];
+    [presenter presentViewController:sheet animated:YES completion:nil];
 }
 
 @end
@@ -329,5 +395,11 @@ static void VietSourceToolsEntry(void) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [[VSToolsManager shared] installIfNeeded];
         });
+    }];
+    [[NSNotificationCenter defaultCenter] addObserverForName:UIWindowDidBecomeVisibleNotification
+                                                      object:nil
+                                                       queue:[NSOperationQueue mainQueue]
+                                                  usingBlock:^(NSNotification *note) {
+        [[VSToolsManager shared] bringToFrontIfNeeded];
     }];
 }
