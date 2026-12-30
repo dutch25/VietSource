@@ -148,5 +148,35 @@
       "Chapters",
       "Reader"
     ]
+  },
+  {
+    "id": "DTVeBook",
+    "website": "https://dtv-ebook.com.vn",
+    "parser": "EPUB->HTML (MediaFire)",
+    "pagination": "pagination",
+    "name": "DTVeBook",
+    "version": "1.0.0",
+    "language": "vi",
+    "contentRating": "MATURE",
+    "badges": [
+      {
+        "label": "Novel",
+        "backgroundColor": "#15803d",
+        "textColor": "#ffffff"
+      },
+      {
+        "label": "EPUB->HTML",
+        "backgroundColor": "#1E40AF",
+        "textColor": "#ffffff"
+      }
+    ],
+    "chapterFormat": "HTML",
+    "sections": [
+      "Discover",
+      "Search",
+      "Details",
+      "Chapters",
+      "Reader"
+    ]
   }
 ]
