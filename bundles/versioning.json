@@ -1,78 +1,63 @@
 {
-  "buildTime": "2026-12-30T04:28:42.677Z",
+  "buildTime": "2026-12-30T08:19:40.300Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
   },
   "repository": {
     "name": "Dutch25",
-    "description": "Paperback extension of Dutch25"
+    "description": "Vietnamese manga, comic, and novel extensions for Paperback"
   },
   "sources": [
     {
-      "version": "1.0.6",
+      "version": "1.0.9",
       "name": "AllPornComic",
       "icon": "icon.png",
       "description": "Extension for AllPornComic (allporncomic.com) - Adult Comics, 3D, Hentai & Manhwa",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "AllPornComic"
     },
     {
-      "version": "1.0.4",
+      "version": "1.0.8",
       "name": "BaoTangTruyen",
       "icon": "icon.png",
       "description": "Extension đọc truyện tranh Manga, Manhwa, Manhua, Comic từ baotangtruyen.vip",
       "contentRating": "MATURE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
           "backgroundColor": "#1E40AF",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Manga",
-          "backgroundColor": "#15803d",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Manhwa",
-          "backgroundColor": "#15803d",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Manhua",
-          "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         },
         {
@@ -84,23 +69,23 @@
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "BaoTangTruyen"
     },
     {
-      "version": "1.0.8",
+      "version": "1.0.12",
       "name": "BatCave",
       "icon": "icon.png",
       "description": "Extension for BatCave.biz - Read Western Comics (Marvel, DC, Indie) Online",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "English",
@@ -116,24 +101,27 @@
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "BatCave"
     },
     {
-      "version": "1.0.3",
+      "version": "1.0.6",
       "name": "Doctruyen3Q",
       "icon": "icon.png",
       "description": "Extension that pulls manga from Doctruyen3Q",
       "contentRating": "MATURE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -142,31 +130,31 @@
         },
         {
           "label": "Recommended",
-          "backgroundColor": "#1E40AF",
+          "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "Doctruyen3Q"
     },
     {
-      "version": "1.0.7",
+      "version": "1.0.10",
       "name": "DragonBallWiki",
       "icon": "icon.png",
       "description": "Extension for dragonballwiki.net/doctruyen",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -180,54 +168,59 @@
         }
       ],
       "capabilities": [
+        1,
+        4,
         64
       ],
       "id": "DragonBallWiki"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.8",
       "name": "EightMuses",
       "icon": "icon.png",
       "description": "Extension for EightMuses (8muses.io) - Free Adult Comics, 3D Cartoons & Manga",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "EightMuses"
     },
     {
-      "version": "1.2.23",
+      "version": "1.2.27",
       "name": "GocTruyenTranh",
       "icon": "icon.png",
       "description": "Extension that pulls manga from GocTruyenTranh",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois/"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -236,95 +229,95 @@
         },
         {
           "label": "Recommended",
-          "backgroundColor": "#1E40AF",
+          "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "GocTruyenTranh"
     },
     {
-      "version": "1.0.8",
+      "version": "1.0.11",
       "name": "HentaiFox",
       "icon": "icon.png",
       "description": "Extension for hentaifox.com - Hentai Galleries, Manga & Doujinshi",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "HentaiFox"
     },
     {
-      "version": "1.0.6",
+      "version": "1.0.9",
       "name": "HentaiFoxTop",
       "icon": "icon.png",
       "description": "Extension for hentaifox.top - Hentai Manga & Doujinshi",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "HentaiFoxTop"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.13",
       "name": "HentaiVN",
       "icon": "icon.png",
       "description": "Extension for HentaiVN (hentaivnx.com) - Manga, Doujinshi & Manhwa 18+",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -333,36 +326,36 @@
         },
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "HentaiVN"
     },
     {
-      "version": "1.0.4",
+      "version": "1.0.7",
       "name": "HoaPhungLieuNguyen",
       "icon": "icon.png",
       "description": "Extension đọc Hỏa Phụng Liêu Nguyên full HD, cập nhật liên tục từ hoaphunglieunguyen.com",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -378,88 +371,91 @@
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "HoaPhungLieuNguyen"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.9",
       "name": "ILikeComix",
       "icon": "icon.png",
       "description": "Extension for ILikeComix (ilikecomix.com) - Western Porn Comics & 3D Comics",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "ILikeComix"
     },
     {
-      "version": "1.0.6",
+      "version": "1.0.9",
       "name": "KuroNeko",
       "icon": "icon.png",
       "description": "Extension that pulls manga from Kuro Neko (mimihentai.net)",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "KuroNeko"
     },
     {
-      "version": "1.1.16",
+      "version": "1.1.20",
       "name": "LuotTruyen",
       "icon": "icon.png",
       "description": "Extension that pulls manga from LuotTruyen",
       "contentRating": "MATURE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -470,24 +466,27 @@
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "LuotTruyen"
     },
     {
-      "version": "1.1.9",
+      "version": "1.1.13",
       "name": "MiMi",
       "icon": "icon.png",
       "description": "Extension that pulls manga from MiMi",
       "contentRating": "MATURE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -496,63 +495,66 @@
         },
         {
           "label": "18+",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "MiMi"
     },
     {
-      "version": "1.0.6",
+      "version": "1.0.9",
       "name": "Multporn",
       "icon": "icon.png",
       "description": "Extension for Multporn (multporn.net) - Porn Comics, Hentai Manga & 3D",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "en",
       "badges": [
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "Multporn"
     },
     {
-      "version": "1.1.19",
+      "version": "1.1.24",
       "name": "TopTruyen",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TopTruyen.",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois/"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -561,11 +563,6 @@
         },
         {
           "label": "Recommended",
-          "backgroundColor": "#1E40AF",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Notifications",
           "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         }
@@ -573,23 +570,23 @@
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "TopTruyen"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.13",
       "name": "Tranh18",
       "icon": "icon.png",
       "description": "Extension for Tranh18.cc (Truyện tranh Manhwa 18+ tiếng Việt)",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -598,26 +595,26 @@
         },
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "Tranh18"
     },
     {
-      "version": "1.0.12",
+      "version": "1.0.19",
       "name": "TruyenFull",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ truyenfull.live",
@@ -648,17 +645,17 @@
       "id": "TruyenFull"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.9",
       "name": "TruyenGG",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TruyenGG (truyenggvn.com)",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -667,21 +664,21 @@
         },
         {
           "label": "Recommended",
-          "backgroundColor": "#1E40AF",
+          "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "TruyenGG"
     },
     {
-      "version": "1.0.3",
+      "version": "1.0.9",
       "name": "TruyenHH",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenhh.com",
@@ -712,17 +709,20 @@
       "id": "TruyenHH"
     },
     {
-      "version": "1.1.11",
+      "version": "1.1.15",
       "name": "TruyenQQ",
       "icon": "icon.png",
       "description": "Extension that pulls manga from TruyenQQ.",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "AlanNois",
-          "website": "https://github.com/AlanNois/"
+          "name": "AlanNois"
+        },
+        {
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -731,38 +731,6 @@
         },
         {
           "label": "Recommended",
-          "backgroundColor": "#1E40AF",
-          "textColor": "#ffffff"
-        }
-      ],
-      "capabilities": [
-        1,
-        4,
-        16,
-        64
-      ],
-      "id": "TruyenQQ"
-    },
-    {
-      "version": "1.1.6",
-      "name": "TruyenTranhPhapBi",
-      "icon": "icon.png",
-      "description": "Extension for truyentranhphapbi.blogspot.com",
-      "contentRating": "SAFE",
-      "developers": [
-        {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
-        }
-      ],
-      "badges": [
-        {
-          "label": "Vietnamese",
-          "backgroundColor": "#1E40AF",
-          "textColor": "#ffffff"
-        },
-        {
-          "label": "Manga",
           "backgroundColor": "#15803d",
           "textColor": "#ffffff"
         }
@@ -770,23 +738,24 @@
       "capabilities": [
         1,
         4,
-        16,
-        64
+        64,
+        32,
+        16
       ],
-      "id": "TruyenTranhPhapBi"
+      "id": "TruyenQQ"
     },
     {
-      "version": "1.1.15",
-      "name": "TruyenTuoiTho",
+      "version": "1.1.9",
+      "name": "TruyenTranhPhapBi",
       "icon": "icon.png",
-      "description": "Extension for truyentuoitho.com (Madara Theme with Proxy Support)",
-      "contentRating": "ADULT",
+      "description": "Extension for truyentranhphapbi.blogspot.com",
+      "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -794,26 +763,48 @@
           "textColor": "#ffffff"
         },
         {
-          "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "label": "Comics",
+          "backgroundColor": "#15803d",
           "textColor": "#ffffff"
-        },
-        {
-          "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
         64
+      ],
+      "id": "TruyenTranhPhapBi"
+    },
+    {
+      "version": "1.1.20",
+      "name": "TruyenTuoiTho",
+      "icon": "icon.png",
+      "description": "Extension for truyentuoitho.com (Madara Theme with Proxy Support)",
+      "contentRating": "SAFE",
+      "developers": [
+        {
+          "name": "Dutch25"
+        }
+      ],
+      "language": "vi",
+      "badges": [
+        {
+          "label": "Vietnamese",
+          "backgroundColor": "#1E40AF",
+          "textColor": "#ffffff"
+        }
+      ],
+      "capabilities": [
+        1,
+        4,
+        64,
+        32,
+        16
       ],
       "id": "TruyenTuoiTho"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.14",
       "name": "TruyenYY",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenyy.online",
@@ -844,17 +835,17 @@
       "id": "TruyenYY"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.8",
       "name": "VietManhwa",
       "icon": "icon.png",
       "description": "Extension đọc Manhwa 18+ Vietsub KHÔNG QUẢNG CÁO từ vietmanhwa.org",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -863,35 +854,35 @@
         },
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        32,
-        64
+        64,
+        32
       ],
       "id": "VietManhwa"
     },
     {
-      "version": "1.1.32",
+      "version": "1.1.38",
       "name": "VinaHentai",
       "icon": "icon.png",
       "description": "Extension for VinaHentai",
       "contentRating": "ADULT",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/Dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -900,26 +891,26 @@
         },
         {
           "label": "Adult",
-          "backgroundColor": "#991B1B",
+          "backgroundColor": "#dc2626",
           "textColor": "#ffffff"
         },
         {
           "label": "18+",
-          "backgroundColor": "#EAB308",
-          "textColor": "#000000"
+          "backgroundColor": "#ca8a04",
+          "textColor": "#ffffff"
         }
       ],
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "VinaHentai"
     },
     {
-      "version": "1.0.4",
+      "version": "1.0.10",
       "name": "XaLoSach",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://xalosach.com",
@@ -950,17 +941,17 @@
       "id": "XaLoSach"
     },
     {
-      "version": "1.0.6",
+      "version": "1.0.12",
       "name": "ZetTruyen",
       "icon": "icon.png",
       "description": "Extension đọc truyện tranh Manhwa online từ ZetTruyen.",
       "contentRating": "SAFE",
       "developers": [
         {
-          "name": "Dutch25",
-          "website": "https://github.com/dutch25"
+          "name": "Dutch25"
         }
       ],
+      "language": "vi",
       "badges": [
         {
           "label": "Vietnamese",
@@ -976,9 +967,9 @@
       "capabilities": [
         1,
         4,
-        16,
+        64,
         32,
-        64
+        16
       ],
       "id": "ZetTruyen"
     }

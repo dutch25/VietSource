@@ -3,8 +3,36 @@ import {
     type DiscoverSectionItem, type FormSectionElement, type Metadata, type PagedResults, type SearchFilter, type SearchQuery, type SearchResultItem, type SourceManga,
 } from '@paperback/types';
 import { parse } from 'parse5';
-import { normalize09SearchQuery } from './native09Common';
 import { novelCardImage, novelImageUrl } from './novelImages';
+
+function normalize09SearchQuery(query: any): any {
+    const meta: Record<string, unknown> = {
+        ...(query?.metadata && typeof query.metadata === 'object' ? query.metadata : {}),
+    };
+    const filters = Array.isArray(query?.filters) ? query.filters : [];
+    for (const f of filters) {
+        if (!f || !f.id) continue;
+        if (typeof f.value === 'string') {
+            if (f.value) {
+                meta[f.id] = [f.value];
+                if (f.id === 'genre' || f.id === 'genres') meta.genre = f.value;
+            }
+        } else if (f.value && typeof f.value === 'object' && !Array.isArray(f.value)) {
+            const inc: string[] = [];
+            const exc: string[] = [];
+            for (const [k, state] of Object.entries(f.value)) {
+                if (state === 'included') inc.push(k);
+                else if (state === 'excluded') exc.push(k);
+            }
+            if (inc.length > 0) {
+                meta[f.id] = inc;
+                if (f.id === 'genres' && inc.length === 1) meta.genre = inc[0];
+            }
+            if (exc.length > 0) meta.exclude = exc;
+        }
+    }
+    return { ...(query ?? {}), filters, metadata: meta };
+}
 
 interface Node {
     nodeName: string;
