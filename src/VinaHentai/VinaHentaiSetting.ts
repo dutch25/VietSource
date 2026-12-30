@@ -4,7 +4,7 @@ import {
     SourceStateManager,
 } from '@paperback/types/lib/compat/0.8';
 
-export const DEFAULT_BASE_URL = 'https://vinahentai.best';
+export const DEFAULT_BASE_URL = 'https://vinahentai.love';
 
 export const getDomain = async (stateManager: SourceStateManager): Promise<string> => {
     return (await stateManager.retrieve('baseUrl') as string) ?? DEFAULT_BASE_URL;

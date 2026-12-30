@@ -19,6 +19,7 @@ import {
 import * as cheerio from 'cheerio';
 import {
     AdvancedFilterForm,
+    detectRedirectOrigin,
     DomainSettingsForm,
     expose09Extension,
     getStoredBaseUrl,
@@ -95,6 +96,7 @@ async function fetchDoc(url: string): Promise<cheerio.CheerioAPI> {
     if (res.status < 200 || res.status >= 300) {
         throw new Error(`VinaHentai: HTTP ${res.status}`);
     }
+    detectRedirectOrigin({ responseUrl: (res as { url?: string }).url, html }, baseUrl);
     return cheerio.load(html);
 }
 
@@ -121,8 +123,9 @@ class VinaHentaiExtension {
         for (const c of cookies) cookieStorageInterceptor.setCookie(c);
     }
 
-    async cloudflareBypassCompleted(_request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
+    async cloudflareBypassCompleted(request: Request, cookies: Cookie[], _localStorage: Record<string, string>): Promise<void> {
         await this.saveCloudflareBypassCookies(cookies);
+        detectRedirectOrigin({ responseUrl: request.url }, getStoredBaseUrl(DEFAULT_BASE_URL));
     }
 
     async getSettingsForm() {

@@ -261,6 +261,8 @@
           <div class="subtitle" id="updatedAt">Đang tải dữ liệu trạng thái...</div>
         </div>
         <div class="nav-links">
+          <button id="refreshBtn" class="btn" type="button">↻ Refresh</button>
+          <a class="btn" href="https://github.com/dutch25/VietSource/actions/workflows/deploy.yml" target="_blank" rel="noopener">Re-check (Actions)</a>
           <a class="btn" href="../">Paperback Repo (0.9)</a>
           <a class="btn btn-primary" href="paperback://addRepo?displayName=VietSource%200.9&url=https://dutch25.github.io/VietSource/0.9/stable">+ Add Repo</a>
         </div>
@@ -403,8 +405,13 @@
       });
 
       async function init() {
+        const refreshBtn = document.getElementById('refreshBtn');
+        if (refreshBtn) {
+          refreshBtn.disabled = true;
+          refreshBtn.textContent = 'Đang tải...';
+        }
         try {
-          const res = await fetch('./status.json?t=' + Date.now());
+          const res = await fetch('./status.json?t=' + Date.now(), { cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
           state.data = data;
@@ -422,9 +429,15 @@
           render();
         } catch (err) {
           document.getElementById('updatedAt').textContent = 'Không thể tải status.json: ' + err.message;
+        } finally {
+          if (refreshBtn) {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = '↻ Refresh';
+          }
         }
       }
 
+      document.getElementById('refreshBtn')?.addEventListener('click', init);
       init();
     </script>
   </body>

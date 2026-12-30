@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.1.35',
+    version: '1.1.36',
     name: 'VinaHentai',
     icon: 'icon.png',
     description: 'Extension for VinaHentai',
