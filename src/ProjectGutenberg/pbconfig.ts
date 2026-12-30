@@ -1,13 +1,13 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.1.0',
-    name: 'Project Gutenberg',
+    version: '1.1.1',
+    name: 'ProjectGutenberg',
     icon: 'icon.png',
     description: 'Sách điện tử và tiểu thuyết kinh điển (giải nén EPUB sang HTML đọc trực tiếp)',
-    contentRating: ContentRating.EVERYONE,
+    contentRating: ContentRating.MATURE,
     developers: [{ name: 'Dutch25' }],
-    language: 'en',
+    language: 'vi',
     badges: [
         { label: 'Novel', backgroundColor: '#15803d', textColor: '#ffffff' },
         { label: 'EPUB->HTML', backgroundColor: '#1E40AF', textColor: '#ffffff' },
