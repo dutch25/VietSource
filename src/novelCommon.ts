@@ -66,8 +66,9 @@ export class GenreSearchForm extends Form {
                     maxItemCount: 1,
                     layout: 'list',
                     items: this.genres,
+                    options: this.genres,
                     onValueChange: Application.Selector(this as GenreSearchForm, 'onGenreChange'),
-                }),
+                } as any),
             ]),
         ];
     }

@@ -70,6 +70,7 @@ src/<SourceId>/
   - Hỗ trợ `query.metadata` (khi bấm chip `genres` hoặc gửi từ `AdvancedSearchForm`) và kiểm tra `query.filters ?? []` an toàn để không crash `undefined is not an object`.
   - **Không đoán mò URL thể loại**: Mọi URL thể loại/bộ lọc (như `/the-loai/{slug}` vs `/truyen-{slug}/`) **bắt buộc phải kiểm tra live HTTP 200** và có kết quả trả về, không được suy đoán.
   - **`getAdvancedSearchForm` (Paperback 0.9)**: Mọi source 0.9 có lọc thể loại/tìm kiếm nâng cao **bắt buộc** implement `getAdvancedSearchForm(query)` trả về `AdvancedSearchForm` (dùng `SelectRow` / `ToggleRow`) để nút Filter trong Search không báo `"extension does not have any additional search filter"`.
+  - **`SelectRow` tương thích iOS (`options` + `items`)**: Khi tạo `SelectRow` trong `AdvancedSearchForm` hoặc `SettingsForm`, **bắt buộc** truyền cả `options` và `items` (vì app iOS đọc `accessedKey=options`), tránh lỗi `Expected value of type array, found undefined instead.; additionalInfo: accessedKey=options`.
   - Hỗ trợ phân trang `metadata` và trả về `items: []` sạch khi không có kết quả.
 
 ### F. Cloudflare & Domain Settings

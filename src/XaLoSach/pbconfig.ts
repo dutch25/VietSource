@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.7',
+    version: '1.0.8',
     name: 'XaLoSach',
     icon: 'icon.png',
     description: 'Truyện chữ tiếng Việt từ https://xalosach.com',

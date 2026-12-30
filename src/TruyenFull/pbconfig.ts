@@ -1,7 +1,7 @@
 import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
 const info: ExtensionInfo = {
-    version: '1.0.16',
+    version: '1.0.17',
     name: 'TruyenFull',
     icon: 'icon.png',
     description: 'Truyện chữ tiếng Việt từ truyenfull.live',

@@ -110,8 +110,9 @@ export class AdvancedFilterForm extends Form {
                     maxItemCount: group.maxItemCount ?? 1,
                     layout: 'list',
                     items: group.items,
+                    options: group.items,
                     onValueChange: Application.Selector(this as AdvancedFilterForm, 'onGroupChange_' + group.id),
-                }),
+                } as any),
             ]),
         );
     }
