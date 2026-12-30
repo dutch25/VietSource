@@ -1298,8 +1298,15 @@
 
 - (void)reloadCurrentScreenKeepingCache:(void (^)(void))done {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationWillEnterForegroundNotification
-                                                            object:[UIApplication sharedApplication]];
+        UIApplication *app = [UIApplication sharedApplication];
+        UIWindowScene *ws = [self activeWindowScene];
+        if (ws) {
+            [[NSNotificationCenter defaultCenter] postNotificationName:UISceneWillEnterForegroundNotification object:ws];
+            [[NSNotificationCenter defaultCenter] postNotificationName:UISceneDidActivateNotification object:ws];
+        }
+        [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationWillEnterForegroundNotification object:app];
+        [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidBecomeActiveNotification object:app];
+
         UIWindow *appWin = [self appContentWindow];
         UIViewController *topVC = [self topViewControllerFrom:appWin.rootViewController];
         if (topVC.view) {
@@ -1367,9 +1374,9 @@
         [self showToast:desc];
     }]];
 
-    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Reload Trang Hiện Tại (Giữ Cache)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [sheet addAction:[UIAlertAction actionWithTitle:@"🔄 Reload Extensions & App State (Giữ Cache)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [self reloadCurrentScreenKeepingCache:^{
-            [self showToast:@"Đã gửi lệnh làm mới trang (giữ nguyên cache truyện)."];
+            [self showToast:@"Đã kích hoạt lại Scene/Foreground Active (như lúc vừa mở app) để kiểm tra & cập nhật extension."];
         }];
     }]];
 
