@@ -10,10 +10,11 @@ import { exposeNovelSource, GenreSearchForm } from '../novelCommon';
 
 const BASE = 'https://truyenfull.live';
 function preview(path: string, original = ''): string {
+    if (original.trim()) return novelImageUrl(original, BASE, 'TruyenFull');
     const cover = REAL_COVERS[path];
     if (cover) return 'https://dutch25.github.io/VietSource/0.9/stable/TruyenFull/static/real-covers/' +
         cover + '.' + (COVER_FORMATS[cover] || 'jpg');
-    return novelImageUrl(original, BASE, 'TruyenFull');
+    return novelImageUrl('', BASE, 'TruyenFull');
 }
 const SECTIONS = [
     { id: 'adaptations', title: 'Nguyên tác manhua', path: '' },
@@ -21,7 +22,7 @@ const SECTIONS = [
     { id: 'new', title: 'Mới cập nhật', path: '/danh-sach/truyen-moi/' },
     { id: 'complete', title: 'Truyện hoàn thành', path: '/danh-sach/truyen-full/' },
 ];
-const ADAPTATIONS = [
+const ADAPTATIONS: [string, string, string?][] = [
     ['/truyen-dau-pha-thuong-khung/', 'Đấu Phá Thương Khung'],
     ['/the-gioi-hoan-my/', 'Thế Giới Hoàn Mỹ'],
     ['/linh-vu-thien-ha/', 'Linh Vũ Thiên Hạ'],
@@ -38,13 +39,14 @@ const ADAPTATIONS = [
     ['/doc-ton-tam-gioi/', 'Độc Tôn Tam Giới'],
     ['/vu-than-chua-te/', 'Võ Thần Chúa Tể'],
     ['/vinh-hang-thanh-vuong/', 'Vĩnh Hằng Thánh Vương'],
-    ['/dau-la-dai-luc-230420/', 'Đấu La Đại Lục'],
-    ['/muc-than-ky/', 'Mục Thần Ký'],
-    ['/bach-luyen-thanh-than-290820/', 'Bách Luyện Thành Thần'],
-    ['/toan-chuc-cao-thu/', 'Toàn Chức Cao Thủ'],
-    ['/yeu-than-ky/', 'Yêu Thần Ký'],
-    ['/dai-phung-da-canh-nhan/', 'Đại Phụng Đả Canh Nhân'],
-    ['/quy-bi-chi-chu/', 'Quỷ Bí Chi Chủ'],
+    ['/dau-la-dai-luc-230420/', 'Đấu La Đại Lục', 'https://static.truyenfull.live/cover/o/v8Vu5kDRJ6bLmFa8UlO35WNKN4IWw5fGa-lYVbX8pWghNYFtWO_j-35SoBsIu769aH6so3x1duOh34RtH58A/truyenfull.live-dau-la-dai-luc-230420.webp'],
+    ['/muc-than-ky/', 'Mục Thần Ký', 'https://static.truyenfull.live/cover/u8MjPzW_5KJI3TmkEvulj6S16wSt6ECRvhB0iGORDuvjfKzxOmPvPDeXzgsH9OMyKFCVfIGinZ259jMOFGf3CiJDg8wzmC4TUtA/truyenfull.live-muc-than-ky.webp'],
+    ['/bach-luyen-thanh-than-290820/', 'Bách Luyện Thành Thần', 'https://static.truyenfull.live/cover/o/vjiCBNGNFhui16jLNqgJf1URsBal5Zu4pVAhB_yPAsTXqOjQQO7yvTPsdoqKOKFQPmtwbSNi816UExS3OVXY/truyenfull.live-bach-luyen-thanh-than-290820.webp'],
+    ['/toan-chuc-cao-thu/', 'Toàn Chức Cao Thủ', 'https://static.truyenfull.live/cover/o/vN5gHZJi-BJIeQK4MgSke9BNCfaVCm55X58ocgFWQPxDJdelLsXHJlSJFxpW8qBNauS6N02CEUhis/truyenfull.live-toan-chuc-cao-thu.webp'],
+    ['/yeu-than-ky/', 'Yêu Thần Ký', 'https://static.truyenfull.live/cover/o/vx6vYbPtJH2nqQrH7694K_fbl2VB2P3_YqaZ5ANfVbQK-sIGroL7Sf-xvhcxblFUi-GiQjDFZ-RcpHdduNso/truyenfull.live-yeu-than-ky.webp'],
+    ['/dai-phung-da-canh-nhan/', 'Đại Phụng Đả Canh Nhân', 'https://static.truyenfull.live/cover/usRX_zOcD7unmI2P4BgVcaL1xDXeJgLwi73liO9l5xAU7Aip_gJjVCQKe5mCOIczahdx1juq7pVOKGK_RQtRwmZAk9zng8pOmDA/truyenfull.live-dai-phung-da-canh-nhan.webp'],
+    ['/quy-bi-chi-chu/', 'Quỷ Bí Chi Chủ', 'https://static.truyenfull.live/cover/uBb4LqwfRkwbJCkqwx_0qBiEQbQq68jHcnuDPT_Nsb82mdZI/truyenfull.live-quy-bi-chi-chu.webp'],
+    ['/vu-luyen-dien-phong/', 'Vũ Luyện Điên Phong', 'https://static.truyenfull.live/cover/o/vpleHSESrNt3aYVjOZ9afBRFIpm3qrOvIOETMtQggXxMB0xMFG2GUhAfYrmZRcA36LfcBccEcbIGL9U2Lifs/truyenfull.live-vu-luyen-dien-phong.webp'],
 ];
 interface Node extends ImageNode {
     value?: string;
@@ -145,10 +147,14 @@ class TruyenFullInterceptor extends PaperbackInterceptor {
         super('TruyenFullImageReferer');
     }
     override async interceptRequest(request: Request): Promise<Request> {
-        request.headers = {
-            ...(request.headers ?? {}),
-            Referer: BASE + '/',
-        };
+        if (request.url.includes('truyenfull.live')) {
+            request.headers = {
+                ...(request.headers ?? {}),
+                Referer: BASE + '/',
+                'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1',
+                Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+            };
+        }
         return request;
     }
     override async interceptResponse(_request: Request, _response: any, data: ArrayBuffer): Promise<ArrayBuffer> {
@@ -190,8 +196,8 @@ class TruyenFullExtension {
         }
         const entry = SECTIONS.find(s => s.id === section.id);
         if (!entry) return { items: [] };
-        if (entry.id === 'adaptations') return { items: ADAPTATIONS.map(([path, title]) => ({
-            type: 'simpleCarouselItem' as const, mangaId: path, title, imageUrl: preview(path),
+        if (entry.id === 'adaptations') return { items: ADAPTATIONS.map(([path, title, coverUrl]) => ({
+            type: 'simpleCarouselItem' as const, mangaId: path, title, imageUrl: preview(path, coverUrl || ''),
         })) };
         const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
         const root = await page(entry.path + (number > 1 ? 'trang-' + number + '/' : ''));
