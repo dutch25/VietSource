@@ -35,7 +35,7 @@ if (!hasVersion(sdk) || !hasVersion(toolchain) || !fs.existsSync(cli)) {
 fs.mkdirSync(path.join(stage, 'src'), { recursive: true });
 const novels = novelCatalog.map(source => source.id);
 // The staging directory and published output can retain files from older builds.
-for (const id of ['ProjectGutenberg', 'WikiTruyenViet', 'TruyenNet', 'MeTruyenChu']) {
+for (const id of ['WikiTruyenViet', 'TruyenNet', 'MeTruyenChu']) {
     fs.rmSync(path.join(stage, 'src', id), { recursive: true, force: true });
     fs.rmSync(path.join(stage, 'bundles', id), { recursive: true, force: true });
     fs.rmSync(path.join(output, id), { recursive: true, force: true });
@@ -48,6 +48,7 @@ for (const id of novels) {
 }
 fs.copyFileSync(path.join(root, 'src', 'novelCommon.ts'), path.join(stage, 'src', 'novelCommon.ts'));
 fs.copyFileSync(path.join(root, 'src', 'novelImages.ts'), path.join(stage, 'src', 'novelImages.ts'));
+fs.copyFileSync(path.join(root, 'src', 'epubParser.ts'), path.join(stage, 'src', 'epubParser.ts'));
 fs.writeFileSync(path.join(stage, 'deno.json'), JSON.stringify({
     name: 'Dutch25 Novel (0.9)', description: 'Vietnamese novel sources for Paperback 0.9',
 }));
