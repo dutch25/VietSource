@@ -24,12 +24,12 @@ interface GutendexBook {
 
 const SECTIONS = [
     { id: 'popular', title: 'Kinh điển phổ biến', query: 'sort=popular' },
-    { id: 'fiction', title: 'Tiểu thuyết văn học', query: 'topic=fiction&sort=popular' },
-    { id: 'adventure', title: 'Phiêu lưu & Trinh thám', query: 'topic=adventure&sort=popular' },
-    { id: 'scifi', title: 'Khoa học viễn tưởng', query: 'topic=science+fiction&sort=popular' },
+    { id: 'english', title: 'Văn học tiếng Anh', query: 'languages=en&sort=popular' },
+    { id: 'classic', title: 'Tác phẩm kinh điển lâu đời', query: 'sort=ascending' },
 ];
 
 const epubCache = new Map<string, EpubChapter[]>();
+const bookCache = new Map<string, GutendexBook>();
 
 async function fetchJson(url: string): Promise<any> {
     const [res, data] = await Application.scheduleRequest({
@@ -60,6 +60,7 @@ async function loadEpubChapters(bookId: string): Promise<EpubChapter[]> {
 
     const urls = [
         `https://www.gutenberg.org/ebooks/${bookId}.epub.noimages`,
+        `https://www.gutenberg.org/cache/epub/${bookId}/pg${bookId}.epub`,
         `https://www.gutenberg.org/ebooks/${bookId}.epub3.images`,
     ];
 
@@ -102,6 +103,7 @@ class ProjectGutenbergExtension {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
         const json = await fetchJson(`https://gutendex.com/books/?${entry.query}&page=${page}`);
         const books: GutendexBook[] = (json?.results ?? []).filter((b: GutendexBook) => bookEpubUrl(b));
+        for (const b of books) bookCache.set(String(b.id), b);
         const items: DiscoverSectionItem[] = books.map(b => ({
             type: 'simpleCarouselItem',
             mangaId: String(b.id),
@@ -117,6 +119,7 @@ class ProjectGutenbergExtension {
         const q = encodeURIComponent(query.title || '');
         const json = await fetchJson(`https://gutendex.com/books/?search=${q}&page=${page}`);
         const books: GutendexBook[] = (json?.results ?? []).filter((b: GutendexBook) => bookEpubUrl(b));
+        for (const b of books) bookCache.set(String(b.id), b);
         const items: SearchResultItem[] = books.map(b => ({
             mangaId: String(b.id),
             title: b.title,
@@ -129,7 +132,9 @@ class ProjectGutenbergExtension {
     async getMangaDetails(id: string): Promise<SourceManga> {
         const bookId = id.replace(/\D+/g, '');
         if (!bookId) throw new Error('Invalid Gutenberg ID');
-        const book: GutendexBook = await fetchJson(`https://gutendex.com/books/${bookId}/`);
+        const book: GutendexBook = bookCache.get(bookId)
+            ?? await fetchJson(`https://gutendex.com/books/${bookId}/`);
+        bookCache.set(bookId, book);
         const author = book.authors?.map(a => a.name).join(', ') || 'Unknown';
         const synopsis = book.summaries?.[0] || book.subjects?.slice(0, 6).join(', ') || '';
         return {
