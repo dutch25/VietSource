@@ -65,23 +65,28 @@ src/<SourceId>/
 - **Novel / EPUB**: `type: 'html'`, `html: string` UTF-8 sạch (loại script/style rác, giữ đoạn văn rõ ràng).
 
 ### E. Search & Filters (`SearchResultProviding`)
+- **`getSearchFilters()` & `query.filters` (Bắt buộc cho Paperback 0.9)**:
+  - Paperback 0.9 (`@paperback/types` 1.0.0-alpha.92) gọi **`getSearchFilters(): Promise<SearchFilter[]>`** và gửi dữ liệu lọc qua **`query.filters`** (`multiselect` với `included`/`excluded`, `dropdown` với `value: string`), **không** gọi `getAdvancedSearchForm` trực tiếp.
+  - Mọi source dùng `expose09Extension` / `exposeNovelSource` phải đảm bảo `getSearchFilters()` trả về `SearchFilter[]` hợp lệ (`options` luôn là mảng `{ id, value }`), và `getSearchResults` xử lý an toàn cả `query.filters`, `query.metadata`, lẫn `filters: undefined`.
 - `getSearchResults(query, metadata, sortingOption)`:
-  - Hỗ trợ tìm theo `query.title` (encode UTF-8 chuẩn).
-  - Hỗ trợ `query.metadata` (khi bấm chip `genres` hoặc gửi từ `AdvancedSearchForm`) và kiểm tra `query.filters ?? []` an toàn để không crash `undefined is not an object`.
-  - **Không đoán mò URL thể loại**: Mọi URL thể loại/bộ lọc (như `/the-loai/{slug}` vs `/truyen-{slug}/`) **bắt buộc phải kiểm tra live HTTP 200** và có kết quả trả về, không được suy đoán.
-  - **`getAdvancedSearchForm` (Paperback 0.9)**: Mọi source 0.9 có lọc thể loại/tìm kiếm nâng cao **bắt buộc** implement `getAdvancedSearchForm(query)` trả về `AdvancedSearchForm` (dùng `SelectRow` / `ToggleRow`) để nút Filter trong Search không báo `"extension does not have any additional search filter"`.
+  - Hỗ trợ tìm theo `query.title` (encode UTF-8 chuẩn), tìm rỗng (`title: ''`, `filters: []`), và tìm **kết hợp** từ khóa + filter + sort (`sortingOption`) mà không làm rơi từ khóa `q`/`keyword`.
+  - Bắt buộc bọc `try/catch` nếu danh sách thể loại lấy động từ API/HTML (như `ensureGenres`), để không crash `getSearchFilters()` khi gặp Cloudflare hoặc HTML lỗi.
+  - **Không đoán mò URL thể loại**: Mọi URL thể loại/bộ lọc (như `/the-loai/{slug}` vs `/truyen-{slug}/` vs `/search/advanced`) **bắt buộc phải kiểm tra live HTTP 200** và có kết quả trả về, không được suy đoán.
   - **`SelectRow` tương thích iOS (`options` + `items`)**: Khi tạo `SelectRow` trong `AdvancedSearchForm` hoặc `SettingsForm`, **bắt buộc** truyền cả `options` và `items` (vì app iOS đọc `accessedKey=options`), tránh lỗi `Expected value of type array, found undefined instead.; additionalInfo: accessedKey=options`.
-  - **Sắp xếp thể loại theo A–Z**: Mọi danh sách thể loại trong `DiscoverSectionType.genres` và `AdvancedSearchForm` (`SelectRow`) **bắt buộc** sắp xếp theo thứ tự bảng chữ cái A–Z (`localeCompare(..., 'vi', { sensitivity: 'base' })`), trừ các mục cố định như `Trạng thái`.
+  - **Sắp xếp thể loại theo A–Z**: Mọi danh sách thể loại trong `DiscoverSectionType.genres` và `getSearchFilters()` / `AdvancedSearchForm` **bắt buộc** sắp xếp theo thứ tự bảng chữ cái A–Z (`localeCompare(..., 'vi', { sensitivity: 'base' })`), trừ các mục cố định như `Trạng thái`.
   - **Giữ nguyên `subtitle` (chương mới / lượt xem)**: Khi chuyển parser 0.8 sang 0.9, bắt buộc đọc cả `subtitle` lẫn `subtitleText` để không làm mất subtitle dưới card truyện.
-  - Hỗ trợ phân trang `metadata` và trả về `items: []` sạch khi không có kết quả.
+  - Hỗ trợ phân trang `metadata` và trả về `{ items: [] }` sạch khi không có kết quả.
 
 ### F. Cloudflare & Domain Settings
 - **Cloudflare (`CLOUDFLARE_BYPASS_PROVIDING`)**:
   - Khi gặp `403` / `503` hoặc HTML chứa `cf-challenge` / `Just a moment...`, ném `new CloudflareError({ url, method: 'GET', headers: { Referer, 'User-Agent': await Application.getDefaultUserAgent() } })`.
   - **Bắt buộc** dùng cùng `User-Agent` giữa request thường và `CloudflareError`.
   - **Bắt buộc** implement `cloudflareBypassCompleted(request, cookies, localStorage)` + `saveCloudflareBypassCookies(cookies)` và đăng ký `CookieStorageInterceptor` trong `initialise()`.
-- **Custom Domain (`SETTINGS_FORM_PROVIDING`)**:
-  - Cho phép người dùng đổi URL cơ sở trong Settings của app khi site đổi domain.
+- **Custom Domain & Auto-Redirect (`SETTINGS_FORM_PROVIDING`)**:
+  - Cho phép người dùng đổi URL cơ sở trong `SettingsForm` (tự trim `/` cuối và fallback về `DEFAULT_BASE_URL` nếu để trống).
+  - Các site hay đổi domain phải gắn `detectRedirectOrigin` (bắt redirect URL / `canonical` / `og:url`) và `probeNextNumberedDomain` (cho site tăng số như `zettruyen4 -> 6`, `toptruyenzone13 -> 15`).
+- **Trang Index (`bundles/directory/`)**:
+  - Không tải hàng loạt icon trực tiếp từ `github.io` (tránh HTTP 429); dùng favicon qua Google S2 + `loading="lazy"` và đặt cooldown cho nút `Check Live`.
 
 ---
 
@@ -98,10 +103,10 @@ src/<SourceId>/
    - `getDiscoverSections()` trả về >= 1 section, mỗi section có `id`, `title`, `type`.
    - `getDiscoverSectionItems()` trả về `items` có `mangaId`, `title`, `imageUrl` hợp lệ (`https://...`), có `subtitle` nếu site hỗ trợ.
    - `getViewMoreItems()` trang 1 và trang 2 không trùng lặp vô tận, dừng đúng khi hết trang.
-4. **Searchable & Filter Test**:
-   - Tìm từ khóa tiếng Việt/không dấu (`query.title`) trả về kết quả đúng.
-   - Kiểm tra `getAdvancedSearchForm()` trả về form hợp lệ (`getSections()`, `getSearchQueryMetadata()`), và `getSearchResults()` với từng `genresCarouselItem` trả về HTTP 200 + danh sách truyện không rỗng (không 404).
-   - Tìm với `query.filters` (hoặc `filters: undefined`) không crash.
+4. **Searchable & Filter Test (Edge Cases)**:
+   - Tìm từ khóa tiếng Việt/có dấu (`query.title`) và tìm rỗng (`title: ''`, `filters: []`) không crash.
+   - Kiểm tra `getSearchFilters()` trả về mảng `SearchFilter[]` hợp lệ (`options` là array), và `getSearchResults()` chạy an toàn với: `filters: undefined`, `multiselect` (`included` + `excluded`), `dropdown`, và `title` + `filters` + `sortingOption` cùng lúc.
+   - Kiểm tra từng `genresCarouselItem` trả về HTTP 200 + danh sách truyện không rỗng (không 404).
    - Tìm từ khóa không tồn tại trả về `{ items: [] }`.
 5. **Manga Details & Chapters & History Test**:
    - `getMangaDetails()` trả về `primaryTitle` sạch, `thumbnailUrl` load được (không 403/404), `synopsis`, `author`, `tagGroups`.
