@@ -44,6 +44,7 @@
 @property (nonatomic, strong) UIButton *expandBtn;
 @property (nonatomic, strong) UIView *expandedPanel;
 @property (nonatomic, strong) UIButton *scrollBtn;
+@property (nonatomic, strong) UIButton *rainBtn;
 @property (nonatomic, strong) UIButton *netBtn;
 @property (nonatomic, strong) UILabel *pitchLabel;
 @property (nonatomic, strong) UISlider *pitchSlider;
@@ -55,6 +56,9 @@
 // TTS Engines & Voices
 @property (nonatomic, strong) AVSpeechSynthesizer *synthesizer;
 @property (nonatomic, strong) AVAudioPlayer *audioPlayer;
+@property (nonatomic, strong) AVAudioPlayer *keepAlivePlayer;
+@property (nonatomic, assign) BOOL rainEnabled;
+@property (nonatomic, assign) float rainVolume;
 @property (nonatomic, assign) BOOL autoScrollEnabled;
 @property (nonatomic, assign) float scrollSpeed; // px/sec
 @property (nonatomic, strong) CADisplayLink *scrollLink;
@@ -101,6 +105,7 @@
         inst.speedMultiplier = (savedSpd >= 1.0f && savedSpd <= 3.0f) ? savedSpd : 1.5f;
         inst.pitchMultiplier = 1.0f;
         inst.ttsVolume = 1.0f;
+        inst.rainVolume = 0.22f;
         inst.scrollSpeed = 36.0f;
         inst.selectedVoiceId = [[NSUserDefaults standardUserDefaults] stringForKey:@"VSToolsVoiceId"] ?: @"edge_hoaimy";
         inst.selectedVoiceTitle = [[NSUserDefaults standardUserDefaults] stringForKey:@"VSToolsVoiceTitle"] ?: @"Hoài My (Edge)";
@@ -336,15 +341,18 @@
     sep.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.14];
     [exp addSubview:sep];
 
-    CGFloat bw = (w - 30.0) / 3.0;
+    CGFloat bw = (w - 35.0) / 4.0;
     UIButton *sBtn = [self makePillButton:@"📜 Cuộn" frame:CGRectMake(10, 8, bw, 30) action:@selector(toggleAutoScrollTapped)];
+    UIButton *rBtn = [self makePillButton:@"🌧 Mưa" frame:CGRectMake(15 + bw, 8, bw, 30) action:@selector(toggleRainTapped)];
     NSString *netTitle = (self.netMode == 0) ? @"📡 Wi-Fi" : (self.netMode == 1) ? @"📡 4G+WiFi" : @"📡 Offline";
-    UIButton *nBtn = [self makePillButton:netTitle frame:CGRectMake(15 + bw, 8, bw, 30) action:@selector(cycleNetModeTapped)];
-    UIButton *rldBtn = [self makePillButton:@"🔄 Reload" frame:CGRectMake(20 + bw * 2, 8, bw, 30) action:@selector(quickReloadTapped)];
+    UIButton *nBtn = [self makePillButton:netTitle frame:CGRectMake(20 + bw * 2, 8, bw, 30) action:@selector(cycleNetModeTapped)];
+    UIButton *rldBtn = [self makePillButton:@"🔄 Reload" frame:CGRectMake(25 + bw * 3, 8, bw, 30) action:@selector(quickReloadTapped)];
     [exp addSubview:sBtn];
+    [exp addSubview:rBtn];
     [exp addSubview:nBtn];
     [exp addSubview:rldBtn];
     self.scrollBtn = sBtn;
+    self.rainBtn = rBtn;
     self.netBtn = nBtn;
 
     UILabel *pLbl = [[UILabel alloc] initWithFrame:CGRectMake(12, 46, 98, 20)];
@@ -792,6 +800,7 @@
                                            error:&audioErr];
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
     [[UIApplication sharedApplication] beginReceivingRemoteControlEvents];
+    [self ensureKeepAlivePlayer];
 
     [self setupRemoteCommandsOnce];
     self.sessionToken++;
@@ -1459,6 +1468,7 @@
     self.sleepEndDate = nil;
     self.sleepMinutes = 0;
     [self stopAutoScroll];
+    [self stopKeepAlivePlayer];
     [self clearHighlightInWebView];
     [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = nil;
     [MPNowPlayingInfoCenter defaultCenter].playbackState = MPNowPlayingPlaybackStateStopped;
@@ -1484,6 +1494,12 @@
     self.remoteConfigured = YES;
     [[UIApplication sharedApplication] beginReceivingRemoteControlEvents];
     MPRemoteCommandCenter *cc = [MPRemoteCommandCenter sharedCommandCenter];
+    [cc.playCommand removeTarget:nil];
+    [cc.pauseCommand removeTarget:nil];
+    [cc.togglePlayPauseCommand removeTarget:nil];
+    [cc.nextTrackCommand removeTarget:nil];
+    [cc.previousTrackCommand removeTarget:nil];
+
     cc.playCommand.enabled = YES;
     cc.pauseCommand.enabled = YES;
     cc.togglePlayPauseCommand.enabled = YES;
@@ -1491,23 +1507,33 @@
     cc.previousTrackCommand.enabled = YES;
     __weak typeof(self) weakSelf = self;
     [cc.playCommand addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *e) {
-        if (weakSelf.isPaused) [weakSelf togglePlayPauseTapped];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (weakSelf.isPaused) [weakSelf togglePlayPauseTapped];
+        });
         return MPRemoteCommandHandlerStatusSuccess;
     }];
     [cc.pauseCommand addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *e) {
-        if (!weakSelf.isPaused && weakSelf.isPlaying) [weakSelf togglePlayPauseTapped];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!weakSelf.isPaused && weakSelf.isPlaying) [weakSelf togglePlayPauseTapped];
+        });
         return MPRemoteCommandHandlerStatusSuccess;
     }];
     [cc.togglePlayPauseCommand addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *e) {
-        [weakSelf togglePlayPauseTapped];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf togglePlayPauseTapped];
+        });
         return MPRemoteCommandHandlerStatusSuccess;
     }];
     [cc.nextTrackCommand addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *e) {
-        [weakSelf nextChunkTapped];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf nextChunkTapped];
+        });
         return MPRemoteCommandHandlerStatusSuccess;
     }];
     [cc.previousTrackCommand addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *e) {
-        [weakSelf prevChunkTapped];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf prevChunkTapped];
+        });
         return MPRemoteCommandHandlerStatusSuccess;
     }];
 }
@@ -1609,8 +1635,120 @@
 }
 
 - (void)extraSliderChanged:(UISlider *)sender {
-    self.scrollSpeed = sender.value;
-    self.extraLabel.text = [NSString stringWithFormat:@"📜 Cuộn: %dpx/s", (int)llroundf(self.scrollSpeed)];
+    if (self.rainEnabled) {
+        self.rainVolume = sender.value / 150.0f;
+        if (self.keepAlivePlayer) self.keepAlivePlayer.volume = self.rainVolume;
+        self.extraLabel.text = [NSString stringWithFormat:@"🌧 Mưa: %d%%", (int)llroundf(self.rainVolume * 100.0f)];
+    } else {
+        self.scrollSpeed = sender.value;
+        self.extraLabel.text = [NSString stringWithFormat:@"📜 Cuộn: %dpx/s", (int)llroundf(self.scrollSpeed)];
+    }
+}
+
+- (NSData *)generateAnimeRainWavData {
+    uint32_t sampleRate = 22050;
+    uint32_t seconds = 6;
+    uint32_t numSamples = sampleRate * seconds;
+    uint32_t fadeSamples = sampleRate / 2; // 0.5s crossfade for seamless loop
+    float *buf = (float *)calloc(numSamples + fadeSamples, sizeof(float));
+
+    // 1. Ultra-soft warm rain wash (3-stage low-pass pink noise, zero harsh hiss)
+    float b0 = 0, b1 = 0, b2 = 0, lp1 = 0, lp2 = 0;
+    uint32_t seed = 987654321u;
+    for (uint32_t i = 0; i < numSamples + fadeSamples; i++) {
+        seed = seed * 1664525u + 1013904223u;
+        float white = ((float)(seed >> 16) / 32768.0f) - 1.0f;
+        b0 = 0.998f * b0 + white * 0.018f;
+        b1 = 0.988f * b1 + white * 0.022f;
+        b2 = 0.960f * b2 + white * 0.030f;
+        float pink = (b0 + b1 + b2) * 0.35f;
+        lp1 = lp1 + 0.14f * (pink - lp1);
+        lp2 = lp2 + 0.14f * (lp1 - lp2);
+        buf[i] = lp2 * 0.45f;
+    }
+
+    // 2. Soft anime water-droplet plinks (gentle decaying sine tones)
+    for (int d = 0; d < 28; d++) {
+        seed = seed * 1664525u + 1013904223u;
+        uint32_t start = (seed >> 8) % (numSamples - 2500);
+        seed = seed * 1664525u + 1013904223u;
+        float freq = 460.0f + (float)((seed >> 16) % 680);
+        float amp = 0.035f + 0.025f * ((float)((seed >> 8) & 0xFF) / 255.0f);
+        uint32_t dur = (uint32_t)(0.16f * sampleRate);
+        for (uint32_t k = 0; k < dur && (start + k) < numSamples + fadeSamples; k++) {
+            float t = (float)k / (float)sampleRate;
+            float env = sinf(fminf(1.0f, t / 0.008f) * (float)M_PI_2) * expf(-t * 26.0f);
+            buf[start + k] += amp * env * sinf(2.0f * (float)M_PI * freq * t);
+        }
+    }
+
+    // 3. Crossfade tail into head for a click-free seamless loop
+    for (uint32_t i = 0; i < fadeSamples; i++) {
+        float w = (float)i / (float)fadeSamples;
+        buf[i] = buf[i] * w + buf[numSamples + i] * (1.0f - w);
+    }
+
+    uint32_t dataSize = numSamples * 2;
+    NSMutableData *wav = [NSMutableData dataWithCapacity:(44 + dataSize)];
+    uint32_t chunkSize = 36 + dataSize;
+    uint16_t audioFmt = 1, numCh = 1, bits = 16;
+    uint32_t byteRate = sampleRate * 2;
+    uint16_t blockAlign = 2;
+    uint32_t sub1 = 16;
+
+    [wav appendBytes:"RIFF" length:4]; [wav appendBytes:&chunkSize length:4];
+    [wav appendBytes:"WAVEfmt " length:8]; [wav appendBytes:&sub1 length:4];
+    [wav appendBytes:&audioFmt length:2]; [wav appendBytes:&numCh length:2];
+    [wav appendBytes:&sampleRate length:4]; [wav appendBytes:&byteRate length:4];
+    [wav appendBytes:&blockAlign length:2]; [wav appendBytes:&bits length:2];
+    [wav appendBytes:"data" length:4]; [wav appendBytes:&dataSize length:4];
+
+    for (uint32_t i = 0; i < numSamples; i++) {
+        int16_t pcm = (int16_t)fmaxf(-32767.0f, fminf(32767.0f, buf[i] * 32767.0f));
+        [wav appendBytes:&pcm length:2];
+    }
+    free(buf);
+    return wav;
+}
+
+- (void)ensureKeepAlivePlayer {
+    if (self.keepAlivePlayer) {
+        self.keepAlivePlayer.volume = self.rainEnabled ? self.rainVolume : 0.001f;
+        if (!self.keepAlivePlayer.isPlaying) [self.keepAlivePlayer play];
+        return;
+    }
+    NSData *wav = [self generateAnimeRainWavData];
+    self.keepAlivePlayer = [[AVAudioPlayer alloc] initWithData:wav error:nil];
+    if (self.keepAlivePlayer) {
+        self.keepAlivePlayer.numberOfLoops = -1;
+        self.keepAlivePlayer.volume = self.rainEnabled ? self.rainVolume : 0.001f;
+        [self.keepAlivePlayer prepareToPlay];
+        [self.keepAlivePlayer play];
+    }
+}
+
+- (void)stopKeepAlivePlayer {
+    self.rainEnabled = NO;
+    if (self.keepAlivePlayer) {
+        [self.keepAlivePlayer stop];
+        self.keepAlivePlayer = nil;
+    }
+    if (self.rainBtn) self.rainBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+}
+
+- (void)toggleRainTapped {
+    self.rainEnabled = !self.rainEnabled;
+    if (self.rainEnabled) {
+        [self ensureKeepAlivePlayer];
+        self.rainBtn.backgroundColor = [[UIColor systemTealColor] colorWithAlphaComponent:0.42];
+        self.extraLabel.text = [NSString stringWithFormat:@"🌧 Mưa: %d%%", (int)llroundf(self.rainVolume * 100.0f)];
+        self.extraSlider.value = MIN(120.0f, MAX(10.0f, self.rainVolume * 150.0f));
+    } else {
+        if (self.keepAlivePlayer) self.keepAlivePlayer.volume = 0.001f;
+        self.rainBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+        self.extraLabel.text = [NSString stringWithFormat:@"📜 Cuộn: %dpx/s", (int)llroundf(self.scrollSpeed)];
+        self.extraSlider.value = self.scrollSpeed;
+    }
 }
 
 - (void)cycleNetModeTapped {
