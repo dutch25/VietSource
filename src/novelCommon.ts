@@ -201,6 +201,12 @@ export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'ge
     };
 }
 
+async function sleepSec(sec: number): Promise<void> {
+    const fn = (Application as unknown as { sleep?: (s: number) => Promise<void> }).sleep;
+    if (typeof fn === 'function') return fn(sec);
+    if (typeof setTimeout === 'function') return new Promise(r => setTimeout(r, sec * 1000));
+}
+
 export class NovelSource {
     private reqQueue: Promise<void> = Promise.resolve();
     private cachedUa = '';
@@ -246,13 +252,13 @@ export class NovelSource {
                 try {
                     [response, data] = await Application.scheduleRequest(request);
                 } catch {
-                    await Application.sleep(1 + attempt);
+                    await sleepSec(1 + attempt);
                     continue;
                 }
                 if (response.status === 429 || response.status === 503) {
                     const ra = Number(response.headers?.['retry-after'] ?? response.headers?.['Retry-After']);
                     const waitSec = !isNaN(ra) && ra > 0 && ra <= 10 ? ra : 1.5 * (attempt + 1);
-                    await Application.sleep(waitSec);
+                    await sleepSec(waitSec);
                     continue;
                 }
                 break;
@@ -261,7 +267,7 @@ export class NovelSource {
             if (response.status < 200 || response.status >= 300) throw new Error(this.site.id + ': HTTP ' + response.status);
             const node = parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
             this.pageCache.set(url, { ts: Date.now(), node });
-            await Application.sleep(0.25);
+            await sleepSec(0.25);
             return node;
         });
 

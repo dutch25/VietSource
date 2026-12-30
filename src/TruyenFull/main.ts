@@ -88,6 +88,11 @@ function escapeXml(value: string): string {
     return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
+async function sleepSec(sec: number): Promise<void> {
+    const fn = (Application as unknown as { sleep?: (s: number) => Promise<void> }).sleep;
+    if (typeof fn === 'function') return fn(sec);
+    if (typeof setTimeout === 'function') return new Promise(r => setTimeout(r, sec * 1000));
+}
 async function page(path: string): Promise<Node> {
     for (let attempt = 0; ; attempt++) {
         let result: [{ status: number }, ArrayBuffer];
@@ -97,7 +102,7 @@ async function page(path: string): Promise<Node> {
             });
         } catch (error) {
             if (attempt >= 1) throw error;
-            await Application.sleep(1);
+            await sleepSec(1);
             continue;
         }
         const [response, data] = result;
@@ -279,7 +284,7 @@ class TruyenFullExtension {
                 return href.replace(/\/?$/, '/') === nextPath;
             }).length > 0;
             if (!next) break;
-            await Application.sleep(0.3);
+            await sleepSec(0.3);
         }
         if (!chapters.size) throw new Error('Không tìm thấy danh sách chương');
         return Array.from(chapters.values()).sort((a, b) => b.chapNum - a.chapNum);
