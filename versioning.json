@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T13:06:32.066Z",
+  "buildTime": "2026-12-30T13:23:22.930Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -677,7 +677,7 @@
       "id": "Tranh18"
     },
     {
-      "version": "1.0.26",
+      "version": "1.0.27",
       "name": "TruyenFull",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ truyenfull.live",
