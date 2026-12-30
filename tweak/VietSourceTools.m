@@ -2,44 +2,6 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <AVFoundation/AVFoundation.h>
-#import <objc/runtime.h>
-
-static NSURLRequest *VSBypassCacheRequestIfNeeded(NSURLRequest *request) {
-    NSString *host = request.URL.host.lowercaseString;
-    if (!host || (![host hasSuffix:@"github.io"] && ![host isEqualToString:@"raw.githubusercontent.com"])) {
-        return request;
-    }
-    NSMutableURLRequest *mut = [request mutableCopy];
-    mut.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-    [mut setValue:@"no-cache, no-store, must-revalidate" forHTTPHeaderField:@"Cache-Control"];
-    [mut setValue:@"no-cache" forHTTPHeaderField:@"Pragma"];
-    return [mut copy];
-}
-
-static IMP orig_dataTaskWithRequest = NULL;
-static IMP orig_dataTaskWithRequestCompletion = NULL;
-
-static NSURLSessionDataTask *vs_dataTaskWithRequest(id self, SEL _cmd, NSURLRequest *request) {
-    NSURLRequest *req = VSBypassCacheRequestIfNeeded(request);
-    return ((NSURLSessionDataTask *(*)(id, SEL, NSURLRequest *))orig_dataTaskWithRequest)(self, _cmd, req);
-}
-
-static NSURLSessionDataTask *vs_dataTaskWithRequestCompletion(id self, SEL _cmd, NSURLRequest *request, void (^completionHandler)(NSData *, NSURLResponse *, NSError *)) {
-    NSURLRequest *req = VSBypassCacheRequestIfNeeded(request);
-    return ((NSURLSessionDataTask *(*)(id, SEL, NSURLRequest *, void (^)(NSData *, NSURLResponse *, NSError *)))orig_dataTaskWithRequestCompletion)(self, _cmd, req, completionHandler);
-}
-
-static void VSInstallURLSessionCacheBypass(void) {
-    Class cls = [NSURLSession class];
-    Method m1 = class_getInstanceMethod(cls, @selector(dataTaskWithRequest:));
-    if (m1) {
-        orig_dataTaskWithRequest = method_setImplementation(m1, (IMP)vs_dataTaskWithRequest);
-    }
-    Method m2 = class_getInstanceMethod(cls, @selector(dataTaskWithRequest:completionHandler:));
-    if (m2) {
-        orig_dataTaskWithRequestCompletion = method_setImplementation(m2, (IMP)vs_dataTaskWithRequestCompletion);
-    }
-}
 
 @interface VSOverlayWindow : UIWindow
 @property (nonatomic, weak) UIView *interactiveView;
@@ -387,11 +349,11 @@ static void VSInstallURLSessionCacheBypass(void) {
 
 __attribute__((constructor))
 static void VietSourceToolsEntry(void) {
-    VSInstallURLSessionCacheBypass();
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                       object:nil
                                                        queue:[NSOperationQueue mainQueue]
                                                   usingBlock:^(NSNotification *note) {
+        [[NSURLCache sharedURLCache] removeAllCachedResponses];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [[VSToolsManager shared] installIfNeeded];
         });
