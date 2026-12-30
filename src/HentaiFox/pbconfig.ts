@@ -1,4 +1,22 @@
-import { HentaiFoxInfo } from './HentaiFox';
-import { to09SourceInfo } from '../compat08';
+import { ContentRating, SourceIntents, type ExtensionInfo } from '@paperback/types';
 
-export default to09SourceInfo(HentaiFoxInfo);
+const info: ExtensionInfo = {
+    version: '1.0.9',
+    name: 'HentaiFox',
+    icon: 'icon.png',
+    description: 'Extension for hentaifox.com - Hentai Galleries, Manga & Doujinshi',
+    contentRating: ContentRating.ADULT,
+    developers: [{ name: 'Dutch25' }],
+    language: 'en',
+    badges: [
+        { label: 'Adult', backgroundColor: '#dc2626', textColor: '#ffffff' },
+        { label: '18+', backgroundColor: '#ca8a04', textColor: '#ffffff' },
+    ],
+    capabilities: [
+        SourceIntents.CHAPTER_PROVIDING,
+        SourceIntents.DISCOVER_SECTION_PROVIDING,
+        SourceIntents.SEARCH_RESULT_PROVIDING,
+        SourceIntents.SETTINGS_FORM_PROVIDING,
+    ],
+};
+export default info;
