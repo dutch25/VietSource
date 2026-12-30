@@ -1,12 +1,12 @@
 {
-  "buildTime": "2026-12-30T05:53:24.216Z",
+  "buildTime": "2026-12-30T06:01:34.829Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
   },
   "repository": {
     "name": "Dutch25-extension",
-    "description": "Paperback extension of Dutch25"
+    "description": "Vietnamese manga, comic, and novel extensions for Paperback"
   },
   "sources": [
     {
