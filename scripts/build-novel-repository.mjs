@@ -5,7 +5,7 @@ import { novelCatalog } from './novel-catalog.mjs';
 
 // Compile HTML novel chapters with the newer SDK, then publish one combined catalogue.
 const root = process.cwd();
-const stage = path.join(root, '.bundle', 'paperback09');
+const stage = path.join(root, '.bundle', 'paperback09-stage');
 const output = path.join(root, 'bundles', '0.9', 'stable');
 const version = '1.0.0-alpha.92';
 const cli = path.join(stage, 'node_modules', '@paperback', 'toolchain', 'dist', 'cli.mjs');
