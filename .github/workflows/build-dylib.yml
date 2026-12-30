@@ -34,6 +34,7 @@ jobs:
             -O2 \
             -install_name @rpath/VietSourceTools.dylib \
             -framework Foundation \
+            -framework CoreGraphics \
             -framework UIKit \
             -framework WebKit \
             -framework AVFoundation \
