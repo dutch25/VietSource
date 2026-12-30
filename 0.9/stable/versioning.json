@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T06:31:15.441Z",
+  "buildTime": "2026-12-30T06:44:06.828Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.92",
     "types": "1.0.0-alpha.92"
@@ -185,7 +185,7 @@
       "id": "DragonBallWiki"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "name": "DTVeBook",
       "icon": "icon.png",
       "description": "Kho sách & tiểu thuyết dịch tiếng Việt từ dtv-ebook.com.vn (giải nén EPUB sang HTML)",
@@ -574,7 +574,7 @@
       "id": "Multporn"
     },
     {
-      "version": "1.1.3",
+      "version": "1.1.4",
       "name": "ProjectGutenberg",
       "icon": "icon.png",
       "description": "Sách điện tử và tiểu thuyết kinh điển (giải nén EPUB sang HTML đọc trực tiếp)",
@@ -680,7 +680,7 @@
       "id": "Tranh18"
     },
     {
-      "version": "1.0.15",
+      "version": "1.0.16",
       "name": "TruyenFull",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ truyenfull.live",
@@ -744,7 +744,7 @@
       "id": "TruyenGG"
     },
     {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "name": "TruyenHH",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenhh.com",
@@ -866,7 +866,7 @@
       "id": "TruyenTuoiTho"
     },
     {
-      "version": "1.0.10",
+      "version": "1.0.11",
       "name": "TruyenYY",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenyy.online",
@@ -972,7 +972,7 @@
       "id": "VinaHentai"
     },
     {
-      "version": "1.0.6",
+      "version": "1.0.7",
       "name": "XaLoSach",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://xalosach.com",

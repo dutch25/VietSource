@@ -5,7 +5,7 @@
     "parser": "HTML #chapter-c",
     "pagination": "list-chapter",
     "name": "TruyenFull",
-    "version": "1.0.15",
+    "version": "1.0.16",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -35,7 +35,7 @@
     "parser": "HTML #chapcontent / #content_chap",
     "pagination": "P",
     "name": "XaLoSach",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -65,7 +65,7 @@
     "parser": "HTML .chuong-content",
     "pagination": "tc",
     "name": "TruyenHH",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -95,7 +95,7 @@
     "parser": "HTML .reader-text",
     "pagination": "Số chương",
     "name": "TruyenYY",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -125,7 +125,7 @@
     "parser": "EPUB->HTML (pure JS)",
     "pagination": "Gutendex",
     "name": "ProjectGutenberg",
-    "version": "1.1.3",
+    "version": "1.1.4",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
@@ -155,7 +155,7 @@
     "parser": "EPUB->HTML (MediaFire)",
     "pagination": "pagination",
     "name": "DTVeBook",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
