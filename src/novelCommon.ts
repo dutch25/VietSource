@@ -68,6 +68,22 @@ export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'ge
             const section = (await source.getDiscoverSections()).find(s => s.id === id);
             return section ? source.getDiscoverSectionItems(section, metadata) : { items: [] };
         },
+        ...(typeof (source as unknown as Record<string, unknown>).cloudflareBypassCompleted === 'function'
+            ? {
+                cloudflareBypassCompleted: (
+                    (source as unknown as { cloudflareBypassCompleted: (...args: unknown[]) => unknown })
+                        .cloudflareBypassCompleted.bind(source)
+                ),
+            }
+            : {}),
+        ...(typeof (source as unknown as Record<string, unknown>).saveCloudflareBypassCookies === 'function'
+            ? {
+                saveCloudflareBypassCookies: (
+                    (source as unknown as { saveCloudflareBypassCookies: (...args: unknown[]) => unknown })
+                        .saveCloudflareBypassCookies.bind(source)
+                ),
+            }
+            : {}),
     };
 }
 

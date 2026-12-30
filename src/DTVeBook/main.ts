@@ -1,12 +1,15 @@
 import {
     CloudflareError,
     ContentRating,
+    CookieStorageInterceptor,
     DiscoverSectionType,
     type Chapter,
     type ChapterDetails,
+    type Cookie,
     type DiscoverSection,
     type DiscoverSectionItem,
     type PagedResults,
+    type Request,
     type SearchQuery,
     type SearchResultItem,
     type SourceManga,
@@ -160,8 +163,26 @@ async function loadEpubForBook(bookPath: string): Promise<EpubChapter[]> {
     return chapters;
 }
 
+const cookieStorageInterceptor = new CookieStorageInterceptor({ storage: 'stateManager' });
+
 class DTVeBookExtension {
-    async initialise(): Promise<void> {}
+    async initialise(): Promise<void> {
+        cookieStorageInterceptor.registerInterceptor();
+    }
+
+    async saveCloudflareBypassCookies(cookies: Cookie[]): Promise<void> {
+        for (const cookie of cookies) {
+            cookieStorageInterceptor.setCookie(cookie);
+        }
+    }
+
+    async cloudflareBypassCompleted(
+        _request: Request,
+        cookies: Cookie[],
+        _localStorage: Record<string, string>,
+    ): Promise<void> {
+        await this.saveCloudflareBypassCookies(cookies);
+    }
 
     async getDiscoverSections(): Promise<DiscoverSection[]> {
         const html = await fetchHtml(BASE + '/');
