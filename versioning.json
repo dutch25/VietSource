@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T12:52:31.293Z",
+  "buildTime": "2026-12-30T12:56:41.777Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.64",
     "types": "1.0.0-alpha.64"
@@ -741,7 +741,7 @@
       "id": "TruyenGG"
     },
     {
-      "version": "1.0.15",
+      "version": "1.0.16",
       "name": "TruyenHH",
       "icon": "icon.png",
       "description": "Truyện chữ tiếng Việt từ https://truyenhh.com",
