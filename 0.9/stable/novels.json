@@ -155,7 +155,7 @@
     "parser": "EPUB->HTML (MediaFire)",
     "pagination": "pagination",
     "name": "DTVeBook",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
