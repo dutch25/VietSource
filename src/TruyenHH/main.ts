@@ -1,3 +1,3 @@
-import { NovelSource } from '../novelCommon';
+import { exposeNovelSource, NovelSource } from '../novelCommon';
 
-export const TruyenHH = new NovelSource({ id: 'TruyenHH', base: 'https://truyenhh.com', kind: 'hh' });
+export const TruyenHH = exposeNovelSource(new NovelSource({ id: 'TruyenHH', base: 'https://truyenhh.com', kind: 'hh' }));

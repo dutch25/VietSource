@@ -6,6 +6,7 @@ import { parse } from 'parse5';
 import { type ImageNode, novelCardImage, novelImageUrl } from '../novelImages';
 import { REAL_COVERS } from './realCovers';
 import { COVER_FORMATS } from './coverFormats';
+import { exposeNovelSource } from '../novelCommon';
 
 const BASE = 'https://truyenfull.live';
 function preview(path: string, original = ''): string {
@@ -188,4 +189,4 @@ class TruyenFullExtension {
             html: '<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>' + paragraphs + '</body></html>' };
     }
 }
-export const TruyenFull = new TruyenFullExtension();
+export const TruyenFull = exposeNovelSource(new TruyenFullExtension());

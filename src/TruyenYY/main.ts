@@ -1,6 +1,6 @@
 import { DiscoverSectionType, type DiscoverSection, type DiscoverSectionItem, type PagedResults,
     type SearchQuery, type SearchResultItem, type SourceManga } from '@paperback/types';
-import { NovelSource } from '../novelCommon';
+import { exposeNovelSource, NovelSource } from '../novelCommon';
 
 const lists = [
     { title: 'Đề cử tuần này', path: '/danh-sach/chon-loc' },
@@ -110,4 +110,4 @@ class TruyenYYExtension extends NovelSource {
         return section ? this.getDiscoverSectionItems(section, metadata) : { items: [] };
     }
 }
-export const TruyenYY = new TruyenYYExtension({ id: 'TruyenYY', base: 'https://truyenyy.online', kind: 'yy' });
+export const TruyenYY = exposeNovelSource(new TruyenYYExtension({ id: 'TruyenYY', base: 'https://truyenyy.online', kind: 'yy' }));

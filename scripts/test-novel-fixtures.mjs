@@ -22,7 +22,8 @@ for (const [id, base, home, story, chapter, search, path] of cases) {
             const parsed = new URL(url);
             const route = parsed.pathname;
             let file;
-            if (id === 'TruyenYY' && (route.startsWith('/danh-sach/') || route.startsWith('/bang-xep-hang'))) file = home;
+            if (['XaLoSach', 'TruyenHH'].includes(id) && route.startsWith('/the-loai/')) file = home;
+            else if (id === 'TruyenYY' && (route.startsWith('/danh-sach/') || route.startsWith('/bang-xep-hang'))) file = home;
             else if (route === path) file = story;
             else if (id === 'TruyenFull' && route.startsWith('/danh-sach/')) {
                 file = '.bundle/truyenfull-live/' + route.split('/')[2] + '.html';

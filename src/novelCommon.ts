@@ -44,13 +44,32 @@ export interface NovelSite {
     kind: 'xalo' | 'hh' | 'yy';
 }
 
-const HOME_SECTIONS: Record<NovelSite['kind'], string[]> = {
-    xalo: ['Truyện Nổi Bật', 'Mới Cập Nhật', 'Truyện Mới Hoàn Thành', 'Truyện Mới Ra Lò',
-        'Truyện Kỳ Huyễn Mới Cập Nhật', 'Truyện Võ Hiệp Mới Cập Nhật', 'Truyện Kinh Dị Mới Cập Nhật',
-        'Truyện Cổ Đại Mới Cập Nhật'],
-    hh: ['Đề cử hôm nay', 'Mới cập nhật', 'Truyện hot'],
-    yy: ['Đề cử tuần này', 'Mới cập nhật', 'Truyện mới'],
+const CATEGORY_SECTIONS: Record<'xalo' | 'hh', [string, string][]> = {
+    xalo: [['Tiên Hiệp', 'tien-hiep'], ['Tu Tiên', 'tu-tien'], ['Huyền Huyễn', 'huyen-huyen'],
+        ['Kỳ Huyễn', 'ky-huyen'], ['Võ Hiệp', 'vo-hiep'],
+        ['Hệ Thống', 'he-thong'], ['Cổ Đại', 'co-dai'], ['Mạt Thế', 'mat-the']],
+    hh: [['Hay Hot', 'hay-hot'], ['Huyền Huyễn', 'huyen-huyen'],
+        ['Kiếm Hiệp', 'kiem-hiep'], ['Hệ Thống', 'he-thong'], ['Dị Giới', 'di-gioi'],
+        ['Dị Năng', 'di-nang'], ['Cổ Đại', 'co-dai'], ['Tiên Hiệp', 'tien-hiep'], ['Mạt Thế', 'mat-the']],
 };
+
+// Expose every required selector directly to the Paperback JavaScript bridge.
+export function exposeNovelSource<T extends Pick<NovelSource, 'initialise' | 'getDiscoverSections' |
+    'getDiscoverSectionItems' | 'getSearchResults' | 'getMangaDetails' | 'getChapters' | 'getChapterDetails'>>(source: T) {
+    return {
+        initialise: source.initialise.bind(source),
+        getDiscoverSections: source.getDiscoverSections.bind(source),
+        getDiscoverSectionItems: source.getDiscoverSectionItems.bind(source),
+        getSearchResults: source.getSearchResults.bind(source),
+        getMangaDetails: source.getMangaDetails.bind(source),
+        getChapters: source.getChapters.bind(source),
+        getChapterDetails: source.getChapterDetails.bind(source),
+        async getViewMoreItems(id: string, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
+            const section = (await source.getDiscoverSections()).find(s => s.id === id);
+            return section ? source.getDiscoverSectionItems(section, metadata) : { items: [] };
+        },
+    };
+}
 
 export class NovelSource {
     constructor(private readonly site: NovelSite) {}
@@ -67,8 +86,10 @@ export class NovelSource {
         return this.site.base + (value.startsWith('/') ? value : '/' + value);
     }
     protected async page(path: string): Promise<Node> {
-        const [response, data] = await Application.scheduleRequest({
-            url: this.absolute(path), method: 'GET', headers: { Referer: this.site.base + '/' },
+        const request = { url: this.absolute(path), method: 'GET' as const, headers: { Referer: this.site.base + '/' } };
+        const [response, data] = await Application.scheduleRequest(request).catch(async () => {
+            await Application.sleep(1);
+            return Application.scheduleRequest(request);
         });
         if (response.status < 200 || response.status >= 300) throw new Error(this.site.id + ': HTTP ' + response.status);
         return parse(Application.arrayBufferToUTF8String(data)) as unknown as Node;
@@ -99,28 +120,28 @@ export class NovelSource {
         return Array.from(items.values());
     }
     async getDiscoverSections(): Promise<DiscoverSection[]> {
-        return HOME_SECTIONS[this.site.kind].map((title, index) => ({
+        const sections = this.site.kind === 'yy' ? [] : CATEGORY_SECTIONS[this.site.kind];
+        return sections.map(([title], index) => ({
             id: String(index), title, type: DiscoverSectionType.simpleCarousel,
         }));
     }
-    async getDiscoverSectionItems(section: DiscoverSection): Promise<PagedResults<DiscoverSectionItem>> {
-        const title = HOME_SECTIONS[this.site.kind][Number(section.id)];
-        if (!title) return { items: [] };
-        const root = await this.page('/');
-        const headings = find(root, n => n.tagName === 'h2' && text(n).trim().toLowerCase() === title.toLowerCase());
-        for (const heading of headings) {
-            let container = heading.parentNode;
-            let best: SearchResultItem[] = [];
-            for (let depth = 0; container && depth < 5; depth++, container = container.parentNode) {
-                if (find(container, n => n.tagName === 'h2').length > 1) break;
-                const items = this.cards(container);
-                if (items.length > best.length) best = items;
-            }
-            if (best.length) return { items: best.slice(0, 40).map(x => ({
-                type: 'simpleCarouselItem', mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
-            })) };
-        }
-        return { items: [] };
+    async getDiscoverSectionItems(section: DiscoverSection, metadata?: unknown): Promise<PagedResults<DiscoverSectionItem>> {
+        if (this.site.kind === 'yy') return { items: [] };
+        const slug = CATEGORY_SECTIONS[this.site.kind][Number(section.id)]?.[1];
+        if (!slug) return { items: [] };
+        const number = typeof metadata === 'number' && Number.isSafeInteger(metadata) && metadata > 0 ? metadata : 1;
+        const xalo = this.site.kind === 'xalo';
+        const path = xalo
+            ? '/the-loai/' + (number > 1 ? 'P' + number + '/' : '') + slug + '.html?sort=2&status=0'
+            : '/the-loai/' + slug + '/' + (number > 1 ? 'page/' + number + '/' : '');
+        const root = await this.page(path);
+        const items = this.cards(root).map(x => ({
+            type: 'simpleCarouselItem' as const, mangaId: x.mangaId, title: x.title, imageUrl: x.imageUrl,
+        }));
+        const next = xalo ? '/the-loai/P' + (number + 1) + '/' + slug + '.html'
+            : '/the-loai/' + slug + '/page/' + (number + 1) + '/';
+        const hasNext = find(root, n => n.tagName === 'a' && this.local(attr(n, 'href')) === next).length > 0;
+        return items.length && hasNext ? { items, metadata: number + 1 } : { items };
     }
     async getSearchResults(query: SearchQuery, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
