@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <AVFoundation/AVFoundation.h>
+#import "EdgeTTSGEC.h"
 
 @interface VSOverlayWindow : UIWindow
 @property (nonatomic, weak) UIView *floatingBtn;
@@ -70,8 +71,8 @@
         inst = [[VSToolsManager alloc] init];
         inst.speedMultiplier = 1.0f;
         inst.ttsVolume = 1.0f;
-        inst.selectedVoiceId = @"google_vi";
-        inst.selectedVoiceTitle = @"Google Nữ";
+        inst.selectedVoiceId = @"edge_hoaimy";
+        inst.selectedVoiceTitle = @"Hoài My (Edge)";
         inst.autoTurnPage = YES;
         inst.chunks = [NSMutableArray array];
         inst.audioCache = [NSMutableDictionary dictionary];
@@ -647,8 +648,117 @@
     });
 }
 
+- (BOOL)isEdgeVoiceSelected {
+    return [self.selectedVoiceId hasPrefix:@"edge_"];
+}
+
 - (BOOL)isOnlineVoiceSelected {
-    return [self.selectedVoiceId hasPrefix:@"google_"];
+    return [self.selectedVoiceId hasPrefix:@"google_"] || [self isEdgeVoiceSelected];
+}
+
+- (NSString *)xmlEscaped:(NSString *)s {
+    NSMutableString *m = [s mutableCopy];
+    [m replaceOccurrencesOfString:@"&" withString:@"&amp;" options:0 range:NSMakeRange(0, m.length)];
+    [m replaceOccurrencesOfString:@"<" withString:@"&lt;" options:0 range:NSMakeRange(0, m.length)];
+    [m replaceOccurrencesOfString:@">" withString:@"&gt;" options:0 range:NSMakeRange(0, m.length)];
+    return m;
+}
+
+- (void)receiveEdgeWS:(NSURLSessionWebSocketTask *)ws
+               buffer:(NSMutableData *)mp3Data
+                index:(NSInteger)idx
+                token:(NSUInteger)token
+           completion:(void (^)(NSData * _Nullable mp3))completion {
+    [ws receiveMessageWithCompletionHandler:^(NSURLSessionWebSocketMessage *message, NSError *error) {
+        if (token != self.sessionToken) {
+            [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
+            return;
+        }
+        if (error) {
+            [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (completion) completion(mp3Data.length > 500 ? mp3Data : nil);
+            });
+            return;
+        }
+        if (message.type == NSURLSessionWebSocketMessageTypeData && message.data.length > 2) {
+            const uint8_t *bytes = (const uint8_t *)message.data.bytes;
+            uint16_t hLen = ((uint16_t)bytes[0] << 8) | bytes[1];
+            NSUInteger payloadOffset = 2 + (NSUInteger)hLen;
+            if (message.data.length > payloadOffset) {
+                [mp3Data appendBytes:(bytes + payloadOffset) length:(message.data.length - payloadOffset)];
+            }
+        } else if (message.type == NSURLSessionWebSocketMessageTypeString &&
+                   [message.string containsString:@"Path:turn.end"]) {
+            [ws cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (mp3Data.length > 500) {
+                    self.audioCache[@(idx)] = [mp3Data copy];
+                    if (completion) completion(self.audioCache[@(idx)]);
+                } else {
+                    if (completion) completion(nil);
+                }
+            });
+            return;
+        }
+        [self receiveEdgeWS:ws buffer:mp3Data index:idx token:token completion:completion];
+    }];
+}
+
+- (void)fetchEdgeTTSForIndex:(NSInteger)idx token:(NSUInteger)token completion:(void (^)(NSData * _Nullable mp3))completion {
+    if (idx < 0 || idx >= (NSInteger)self.chunks.count) {
+        if (completion) completion(nil);
+        return;
+    }
+    NSData *cached = self.audioCache[@(idx)];
+    if (cached) {
+        if (completion) completion(cached);
+        return;
+    }
+
+    char gecBuf[82];
+    vs_edge_gec_v2([[NSDate date] timeIntervalSince1970], gecBuf);
+    NSString *gec = [NSString stringWithUTF8String:gecBuf];
+    NSString *cid = [[[NSUUID UUID] UUIDString] stringByReplacingOccurrencesOfString:@"-" withString:@""];
+    NSString *urlStr = [NSString stringWithFormat:
+                        @"wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1"
+                        "?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4"
+                        "&Sec-MS-GEC=%@&Sec-MS-GEC-Version=2-143.0.3650.75&ConnectionId=%@",
+                        gec, cid];
+    NSURL *url = [NSURL URLWithString:urlStr];
+    if (!url) { if (completion) completion(nil); return; }
+
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.timeoutInterval = 10.0;
+    [req setValue:@"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold" forHTTPHeaderField:@"Origin"];
+
+    NSURLSessionWebSocketTask *ws = [[NSURLSession sharedSession] webSocketTaskWithRequest:req];
+    [ws resume];
+
+    NSString *cfg = @"Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n"
+                     "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{\"sentenceBoundaryEnabled\":\"false\",\"wordBoundaryEnabled\":\"false\"},\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}";
+    NSString *reqId = [[[NSUUID UUID] UUIDString] stringByReplacingOccurrencesOfString:@"-" withString:@""];
+    NSString *voiceName = [self.selectedVoiceId isEqualToString:@"edge_namminh"] ? @"vi-VN-NamMinhNeural" : @"vi-VN-HoaiMyNeural";
+    NSString *ssml = [NSString stringWithFormat:
+                      @"X-RequestId:%@\r\nContent-Type:application/ssml+xml\r\nPath:ssml\r\n\r\n"
+                      "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='vi-VN'>"
+                      "<voice name='%@'>%@</voice></speak>",
+                      reqId, voiceName, [self xmlEscaped:self.chunks[idx]]];
+
+    [ws sendMessage:[[NSURLSessionWebSocketMessage alloc] initWithString:cfg] completionHandler:^(NSError *err1) {
+        if (err1) {
+            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil); });
+            return;
+        }
+        [ws sendMessage:[[NSURLSessionWebSocketMessage alloc] initWithString:ssml] completionHandler:^(NSError *err2) {
+            if (err2) {
+                dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil); });
+                return;
+            }
+            [self receiveEdgeWS:ws buffer:[NSMutableData data] index:idx token:token completion:completion];
+        }];
+    }];
 }
 
 - (void)fetchGoogleTTSForIndex:(NSInteger)idx token:(NSUInteger)token completion:(void (^)(NSData * _Nullable mp3))completion {
@@ -780,7 +890,7 @@
 
     if ([self isOnlineVoiceSelected]) {
         [self updateMiniPlayerUIWithState:@"Đang tải" dotColor:[UIColor systemYellowColor]];
-        [self fetchGoogleTTSForIndex:self.currentChunk token:tok completion:^(NSData *mp3) {
+        void (^playAudioData)(NSData *) = ^(NSData *mp3) {
             if (tok != self.sessionToken || self.isPaused) return;
             if (mp3) {
                 NSError *err = nil;
@@ -793,12 +903,43 @@
                     [self.audioPlayer prepareToPlay];
                     [self.audioPlayer play];
                     [self updateMiniPlayerUIWithState:@"Đang đọc" dotColor:[UIColor systemGreenColor]];
-                    [self fetchGoogleTTSForIndex:(self.currentChunk + 1) token:tok completion:nil];
+                    if ([self isEdgeVoiceSelected]) {
+                        [self fetchEdgeTTSForIndex:(self.currentChunk + 1) token:tok completion:nil];
+                    } else {
+                        [self fetchGoogleTTSForIndex:(self.currentChunk + 1) token:tok completion:nil];
+                    }
                     return;
                 }
             }
-            [self speakChunkOffline:self.currentChunk];
-        }];
+            if ([self isEdgeVoiceSelected]) {
+                [self fetchGoogleTTSForIndex:self.currentChunk token:tok completion:^(NSData *gMp3) {
+                    if (tok != self.sessionToken || self.isPaused) return;
+                    if (gMp3) {
+                        NSError *gErr = nil;
+                        self.audioPlayer = [[AVAudioPlayer alloc] initWithData:gMp3 error:&gErr];
+                        if (self.audioPlayer && !gErr) {
+                            self.audioPlayer.delegate = self;
+                            self.audioPlayer.enableRate = YES;
+                            self.audioPlayer.rate = self.speedMultiplier;
+                            self.audioPlayer.volume = self.ttsVolume;
+                            [self.audioPlayer prepareToPlay];
+                            [self.audioPlayer play];
+                            [self updateMiniPlayerUIWithState:@"Đang đọc (Google)" dotColor:[UIColor systemGreenColor]];
+                            return;
+                        }
+                    }
+                    [self speakChunkOffline:self.currentChunk];
+                }];
+            } else {
+                [self speakChunkOffline:self.currentChunk];
+            }
+        };
+
+        if ([self isEdgeVoiceSelected]) {
+            [self fetchEdgeTTSForIndex:self.currentChunk token:tok completion:playAudioData];
+        } else {
+            [self fetchGoogleTTSForIndex:self.currentChunk token:tok completion:playAudioData];
+        }
     } else {
         [self speakChunkOffline:self.currentChunk];
     }
@@ -931,8 +1072,10 @@
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
 
     NSArray<NSArray<NSString *> *> *presets = @[
-        @[@"google_vi", @"Google Nữ (Online - Chuẩn)"],
-        @[@"google_slow", @"Google Kể Chuyện (Online - Nhẹ)"],
+        @[@"edge_hoaimy", @"Hoài My (Edge Neural Nữ - YouTube/Review)"],
+        @[@"edge_namminh", @"Nam Minh (Edge Neural Nam - Kể Chuyện)"],
+        @[@"google_vi", @"Chị Google (TikTok/CapCut - Chuẩn)"],
+        @[@"google_slow", @"Chị Google (Kể Chuyện - Nhẹ)"],
         @[@"ios_male", @"iOS Nam Trầm (Offline - Pitch 0.85)"],
         @[@"ios_female", @"iOS Nữ Thanh (Offline - Pitch 1.15)"],
     ];
