@@ -1,6 +1,6 @@
 import { DiscoverSectionType, type DiscoverSection, type DiscoverSectionItem, type PagedResults,
     type SearchQuery, type SearchResultItem, type SourceManga } from '@paperback/types';
-import { exposeNovelSource, NovelSource } from '../novelCommon';
+import { exposeNovelSource, GenreSearchForm, NovelSource } from '../novelCommon';
 
 const lists = [
     { title: 'Đề cử tuần này', path: '/danh-sach/chon-loc' },
@@ -99,14 +99,14 @@ function findRealCover(root: Node): string {
 }
 
 const YY_GENRES: [string, string][] = [
-    ['Tiên Hiệp', 'tien-hiep'], ['Huyền Huyễn', 'huyen-huyen'], ['Kiếm Hiệp', 'kiem-hiep'],
-    ['Đô Thị', 'do-thi'], ['Hệ Thống', 'he-thong'], ['Khoa Huyễn', 'khoa-huyen'],
+    ['Tiên Hiệp', 'tien-hiep'], ['Huyền Huyễn', 'huyen-huyen'], ['Ngôn Tình', 'ngon-tinh'],
+    ['Đô Thị', 'do-thi'], ['Hệ Thống', 'he-thong'], ['Xuyên Không', 'xuyen-khong'], ['Cổ Đại', 'co-dai'],
 ];
 
 class TruyenYYExtension extends NovelSource {
     async getDiscoverSections(): Promise<DiscoverSection[]> {
         return [
-            { id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.prominentCarousel },
+            { id: 'adaptations', title: 'Nguyên tác manhua', type: DiscoverSectionType.simpleCarousel },
             ...lists.map((s, i) => ({
                 id: String(i),
                 title: s.title,
@@ -129,7 +129,7 @@ class TruyenYYExtension extends NovelSource {
             const books = await Promise.all(adaptations.map(async ([path, title]) => {
                 try {
                     const detail = await this.getMangaDetails(path);
-                    return { type: 'prominentCarouselItem' as const, mangaId: path, title,
+                    return { type: 'simpleCarouselItem' as const, mangaId: path, title,
                         imageUrl: coverUrl(detail.mangaInfo.thumbnailUrl) };
                 } catch { return undefined; }
             }));
@@ -152,11 +152,17 @@ class TruyenYYExtension extends NovelSource {
             });
         return items.length && hasNext(root, list.path + '?p=' + (page + 1)) ? { items, metadata: page + 1 } : { items };
     }
+    async getAdvancedSearchForm(query: SearchQuery<Record<string, unknown>>) {
+        return new GenreSearchForm(
+            YY_GENRES.map(([title, id]) => ({ id, title })),
+            typeof query.metadata?.genre === 'string' ? query.metadata.genre : undefined,
+        );
+    }
     async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata: unknown): Promise<PagedResults<SearchResultItem>> {
         const genre = typeof query.metadata?.genre === 'string' ? query.metadata.genre : '';
         if (genre && !query.title?.trim()) {
             const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
-            const path = `/truyen-${genre}/` + (page > 1 ? '?p=' + page : '');
+            const path = `/the-loai/${genre}` + (page > 1 ? '?p=' + page : '');
             const root = await this.page(path);
             const stats = metrics(root);
             const items = this.cards(root).map(x => ({
@@ -164,7 +170,7 @@ class TruyenYYExtension extends NovelSource {
                 imageUrl: coverUrl(x.imageUrl),
                 ...(stats.get(x.mangaId) ? { subtitle: stats.get(x.mangaId) } : {}),
             }));
-            return items.length && hasNext(root, `/truyen-${genre}/?p=${page + 1}`) ? { items, metadata: page + 1 } : { items };
+            return items.length && hasNext(root, `/the-loai/${genre}?p=${page + 1}`) ? { items, metadata: page + 1 } : { items };
         }
         const result = await super.getSearchResults(query, metadata);
         return { ...result, items: result.items.map(x => ({ ...x, imageUrl: coverUrl(x.imageUrl) })) };

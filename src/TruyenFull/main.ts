@@ -6,7 +6,7 @@ import { parse } from 'parse5';
 import { type ImageNode, novelCardImage, novelImageUrl } from '../novelImages';
 import { REAL_COVERS } from './realCovers';
 import { COVER_FORMATS } from './coverFormats';
-import { exposeNovelSource } from '../novelCommon';
+import { exposeNovelSource, GenreSearchForm } from '../novelCommon';
 
 const BASE = 'https://truyenfull.live';
 function preview(path: string, original = ''): string {
@@ -158,11 +158,7 @@ class TruyenFullExtension {
             ...SECTIONS.map(({ id, title }) => ({
                 id,
                 title,
-                type: id === 'adaptations'
-                    ? DiscoverSectionType.prominentCarousel
-                    : id === 'hot'
-                        ? DiscoverSectionType.featured
-                        : DiscoverSectionType.simpleCarousel,
+                type: id === 'hot' ? DiscoverSectionType.featured : DiscoverSectionType.simpleCarousel,
             })),
             { id: 'genres', title: 'Thể Loại', type: DiscoverSectionType.genres },
         ];
@@ -180,7 +176,7 @@ class TruyenFullExtension {
         const entry = SECTIONS.find(s => s.id === section.id);
         if (!entry) return { items: [] };
         if (entry.id === 'adaptations') return { items: ADAPTATIONS.map(([path, title]) => ({
-            type: 'prominentCarouselItem' as const, mangaId: path, title, imageUrl: preview(path),
+            type: 'simpleCarouselItem' as const, mangaId: path, title, imageUrl: preview(path),
         })) };
         const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
         const root = await page(entry.path + (number > 1 ? 'trang-' + number + '/' : ''));
@@ -201,6 +197,12 @@ class TruyenFullExtension {
     async getViewMoreItems(id: string, metadata: unknown): Promise<PagedResults<DiscoverSectionItem>> {
         const section = (await this.getDiscoverSections()).find(s => s.id === id);
         return section ? this.getDiscoverSectionItems(section, metadata) : { items: [] };
+    }
+    async getAdvancedSearchForm(query: SearchQuery<Record<string, unknown>>) {
+        return new GenreSearchForm(
+            GENRES.map(([title, id]) => ({ id, title })),
+            typeof query.metadata?.genre === 'string' ? query.metadata.genre : undefined,
+        );
     }
     async getSortingOptions(): Promise<{ id: string; label: string }[]> {
         return [

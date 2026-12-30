@@ -1,6 +1,6 @@
 import {
-    ContentRating, DiscoverSectionType, type Chapter, type ChapterDetails, type DiscoverSection,
-    type DiscoverSectionItem, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
+    ContentRating, DiscoverSectionType, Form, Section, SelectRow, type Chapter, type ChapterDetails, type DiscoverSection,
+    type DiscoverSectionItem, type FormSectionElement, type Metadata, type PagedResults, type SearchQuery, type SearchResultItem, type SourceManga,
 } from '@paperback/types';
 import { parse } from 'parse5';
 import { novelCardImage, novelImageUrl } from './novelImages';
@@ -42,6 +42,43 @@ export interface NovelSite {
     id: string;
     base: string;
     kind: 'xalo' | 'hh' | 'yy';
+}
+
+export class GenreSearchForm extends Form {
+    override get requiresExplicitSubmission(): boolean {
+        return true;
+    }
+    private selected: string[];
+    constructor(
+        private readonly genres: { id: string; title: string }[],
+        initialGenre?: string,
+    ) {
+        super();
+        this.selected = initialGenre ? [initialGenre] : [];
+    }
+    override getSections(): FormSectionElement<unknown>[] {
+        return [
+            Section('genre_section', [
+                SelectRow('genre', {
+                    title: 'Thể Loại',
+                    value: this.selected,
+                    minItemCount: 0,
+                    maxItemCount: 1,
+                    layout: 'list',
+                    items: this.genres,
+                    onValueChange: Application.Selector(this as GenreSearchForm, 'onGenreChange'),
+                }),
+            ]),
+        ];
+    }
+    async onGenreChange(value: string[]): Promise<void> {
+        this.selected = value;
+    }
+    override async formDidSubmit(): Promise<void> {}
+    override formDidCancel(): void {}
+    getSearchQueryMetadata(): Metadata {
+        return this.selected[0] ? { genre: this.selected[0] } : {};
+    }
 }
 
 const CATEGORY_SECTIONS: Record<'xalo' | 'hh', [string, string][]> = {
@@ -213,6 +250,13 @@ export class NovelSource {
         return this.site.kind === 'xalo'
             ? [{ id: '2', label: 'Mới cập nhật' }, { id: '3', label: 'Xem nhiều' }]
             : [];
+    }
+    async getAdvancedSearchForm(query: SearchQuery<Record<string, unknown>>): Promise<AdvancedSearchForm> {
+        const list = this.site.kind === 'yy' ? [] : CATEGORY_SECTIONS[this.site.kind];
+        return new GenreSearchForm(
+            list.map(([title, id]) => ({ id, title })),
+            typeof query.metadata?.genre === 'string' ? query.metadata.genre : undefined,
+        );
     }
     async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata: unknown, sortingOption?: { id: string }): Promise<PagedResults<SearchResultItem>> {
         const page = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;

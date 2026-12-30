@@ -18,7 +18,7 @@ import {
 } from '@paperback/types';
 import * as cheerio from 'cheerio';
 import { parseEpub, type EpubChapter } from '../epubParser';
-import { exposeNovelSource } from '../novelCommon';
+import { exposeNovelSource, GenreSearchForm } from '../novelCommon';
 import { novelImageUrl } from '../novelImages';
 
 const BASE = 'https://dtv-ebook.com.vn';
@@ -290,6 +290,11 @@ class DTVRequestInterceptor extends PaperbackInterceptor {
 
 const dtvRequestInterceptor = new DTVRequestInterceptor();
 
+const DTV_GENRES = [
+    'Tiên Hiệp', 'Kiếm Hiệp', 'Huyền Huyễn', 'Ngôn Tình',
+    'Trinh Thám', 'Kinh Dị', 'Văn Học', 'Tâm Lý - Kỹ Năng',
+];
+
 class DTVeBookExtension {
     async initialise(): Promise<void> {
         cachedUserAgent = await Application.getDefaultUserAgent();
@@ -313,10 +318,6 @@ class DTVeBookExtension {
     async getDiscoverSections(): Promise<DiscoverSection[]> {
         const html = await fetchHtml(BASE + '/');
         const $ = cheerio.load(html);
-        const DTV_GENRES = [
-            'Tiên Hiệp', 'Kiếm Hiệp', 'Huyền Huyễn', 'Ngôn Tình',
-            'Trinh Thám', 'Kinh Dị', 'Văn Học', 'Tâm Lý - Kỹ Năng',
-        ];
         const sections: DiscoverSection[] = [];
 
         $('div.khoi').each((idx, khoi) => {
@@ -392,6 +393,13 @@ class DTVeBookExtension {
         return items.length && hasNextPage($, page)
             ? { items, metadata: page + 1 }
             : { items };
+    }
+
+    async getAdvancedSearchForm(query: SearchQuery<Record<string, unknown>>) {
+        return new GenreSearchForm(
+            DTV_GENRES.map(g => ({ id: g, title: g })),
+            typeof query.metadata?.genre === 'string' ? query.metadata.genre : undefined,
+        );
     }
 
     async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata?: unknown): Promise<PagedResults<SearchResultItem>> {

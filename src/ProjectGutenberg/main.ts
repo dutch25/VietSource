@@ -11,7 +11,7 @@ import {
     type SourceManga,
 } from '@paperback/types';
 import { parseEpub, type EpubChapter } from '../epubParser';
-import { exposeNovelSource } from '../novelCommon';
+import { exposeNovelSource, GenreSearchForm } from '../novelCommon';
 
 interface GutendexBook {
     id: number;
@@ -135,6 +135,13 @@ class ProjectGutenbergExtension {
                 ...(b.authors?.[0]?.name ? { subtitle: b.authors[0].name } : {}),
             });
         return json?.next && items.length ? { items, metadata: page + 1 } : { items };
+    }
+
+    async getAdvancedSearchForm(query: SearchQuery<Record<string, unknown>>) {
+        return new GenreSearchForm(
+            TOPICS.map(t => ({ id: t, title: t })),
+            typeof query.metadata?.genre === 'string' ? query.metadata.genre : undefined,
+        );
     }
 
     async getSortingOptions(): Promise<{ id: string; label: string }[]> {

@@ -43,6 +43,7 @@ src/<SourceId>/
 - **View More & Pagination**:
   - Implement `getViewMoreItems(id, metadata)` (hoặc `getDiscoverSectionItems(section, metadata)`).
   - Trả về `metadata` cho trang kế tiếp khi còn trang, và `metadata: undefined` khi hết trang để tránh load lặp vô tận.
+  - **Tỷ lệ ảnh trong View More**: Không dùng `prominentCarousel` cho bìa truyện dọc (khi bấm `View More` app sẽ render ô ngang 2 dòng bị cắt/xấu); dùng `simpleCarousel` cho bìa dọc chuẩn và kiểm tra thực tế màn `View More`.
 
 ### B. Manga / Novel Details (`MangaProviding`)
 - `primaryTitle`, `secondaryTitles`, `thumbnailUrl`, `synopsis` (text sạch, bỏ tag rác/quảng cáo).
@@ -64,9 +65,11 @@ src/<SourceId>/
 - **Novel / EPUB**: `type: 'html'`, `html: string` UTF-8 sạch (loại script/style rác, giữ đoạn văn rõ ràng).
 
 ### E. Search & Filters (`SearchResultProviding`)
-- `getSearchResults(query, metadata)`:
+- `getSearchResults(query, metadata, sortingOption)`:
   - Hỗ trợ tìm theo `query.title` (encode UTF-8 chuẩn).
-  - Hỗ trợ `query.filters` (kiểm tra `query.filters ?? []` an toàn để không crash `undefined is not an object`).
+  - Hỗ trợ `query.metadata` (khi bấm chip `genres` hoặc gửi từ `AdvancedSearchForm`) và kiểm tra `query.filters ?? []` an toàn để không crash `undefined is not an object`.
+  - **Không đoán mò URL thể loại**: Mọi URL thể loại/bộ lọc (như `/the-loai/{slug}` vs `/truyen-{slug}/`) **bắt buộc phải kiểm tra live HTTP 200** và có kết quả trả về, không được suy đoán.
+  - **`getAdvancedSearchForm` (Paperback 0.9)**: Mọi source 0.9 có lọc thể loại/tìm kiếm nâng cao **bắt buộc** implement `getAdvancedSearchForm(query)` trả về `AdvancedSearchForm` (dùng `SelectRow` / `ToggleRow`) để nút Filter trong Search không báo `"extension does not have any additional search filter"`.
   - Hỗ trợ phân trang `metadata` và trả về `items: []` sạch khi không có kết quả.
 
 ### F. Cloudflare & Domain Settings
@@ -92,8 +95,9 @@ src/<SourceId>/
    - `getDiscoverSections()` trả về >= 1 section, mỗi section có `id`, `title`, `type`.
    - `getDiscoverSectionItems()` trả về `items` có `mangaId`, `title`, `imageUrl` hợp lệ (`https://...`), có `subtitle` nếu site hỗ trợ.
    - `getViewMoreItems()` trang 1 và trang 2 không trùng lặp vô tận, dừng đúng khi hết trang.
-4. **Searchable Test**:
+4. **Searchable & Filter Test**:
    - Tìm từ khóa tiếng Việt/không dấu (`query.title`) trả về kết quả đúng.
+   - Kiểm tra `getAdvancedSearchForm()` trả về form hợp lệ (`getSections()`, `getSearchQueryMetadata()`), và `getSearchResults()` với từng `genresCarouselItem` trả về HTTP 200 + danh sách truyện không rỗng (không 404).
    - Tìm với `query.filters` (hoặc `filters: undefined`) không crash.
    - Tìm từ khóa không tồn tại trả về `{ items: [] }`.
 5. **Manga Details & Chapters & History Test**:
