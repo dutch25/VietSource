@@ -125,7 +125,7 @@
     "parser": "EPUB->HTML (pure JS)",
     "pagination": "Gutendex",
     "name": "ProjectGutenberg",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "language": "vi",
     "contentRating": "MATURE",
     "badges": [
