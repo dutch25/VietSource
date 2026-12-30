@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-30T06:27:46.723Z",
+  "buildTime": "2026-12-30T06:31:15.441Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.92",
     "types": "1.0.0-alpha.92"
@@ -185,7 +185,7 @@
       "id": "DragonBallWiki"
     },
     {
-      "version": "1.0.4",
+      "version": "1.0.5",
       "name": "DTVeBook",
       "icon": "icon.png",
       "description": "Kho sách & tiểu thuyết dịch tiếng Việt từ dtv-ebook.com.vn (giải nén EPUB sang HTML)",
