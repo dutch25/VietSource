@@ -75,6 +75,7 @@
 @property (nonatomic, copy) NSString *selectedVoiceTitle;
 @property (nonatomic, assign) BOOL autoTurnPage;
 @property (nonatomic, copy) NSString *lastPageSignature;
+@property (nonatomic, strong) NSMutableSet<NSString *> *visitedPageSignatures;
 @property (nonatomic, strong) NSArray<NSString *> *lastSpokenTail;
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, assign) BOOL isPaused;
@@ -114,6 +115,7 @@
         inst.chunks = [NSMutableArray array];
         inst.audioCache = [NSMutableDictionary dictionary];
         inst.activeTasks = [NSMutableSet set];
+        inst.visitedPageSignatures = [NSMutableSet set];
 
         [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
             inst.isInBackground = YES;
@@ -510,7 +512,9 @@
                        seen:(NSMutableSet<NSString *> *)seen
                       stats:(NSMutableDictionary<NSString *, NSNumber *> *)stats {
     if (view.hidden || view.alpha < 0.01) return;
-    if ([view isKindOfClass:[UITabBar class]] || [view isKindOfClass:[UINavigationBar class]]) return;
+    if ([view isKindOfClass:[UITabBar class]] ||
+        [view isKindOfClass:[UINavigationBar class]] ||
+        [view isKindOfClass:[UIVisualEffectView class]]) return;
 
     CGRect screenRect = [view convertRect:view.bounds toView:win];
     if (!CGRectIsEmpty(screenRect) && !CGRectIntersectsRect(screenRect, win.bounds)) return;
@@ -558,6 +562,7 @@
     NSString *t = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (t.length < minLen) return;
     if ([t isEqualToString:@"VS"] || [t hasSuffix:@"%"]) return;
+    if ([t hasPrefix:@"Vol. TBA"] || [t hasPrefix:@"Vol. "]) return;
     if ([seen containsObject:t]) return;
     [seen addObject:t];
     [chunks addObject:t];
@@ -595,7 +600,7 @@
                 }
                 remaining--;
                 if (remaining == 0) {
-                    NSString *finalText = bestWebText.length > 60 ? bestWebText : (nativeJoined.length > 60 ? nativeJoined : nil);
+                    NSString *finalText = bestWebText.length > 20 ? bestWebText : (nativeJoined.length > 60 ? nativeJoined : nil);
                     completion(finalText, [NSString stringWithFormat:@"%@ webLen=%lu", dbg, (unsigned long)bestWebText.length]);
                 }
             }];
@@ -637,6 +642,7 @@
 - (void)buildChunksFromText:(NSString *)cleaned {
     [self.chunks removeAllObjects];
     [self.audioCache removeAllObjects];
+    [self.visitedPageSignatures removeAllObjects];
 
     NSUInteger maxLen = ([self.selectedVoiceId hasPrefix:@"google_"]) ? 170 : 520;
     NSArray<NSString *> *lines = [cleaned componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
@@ -805,6 +811,7 @@
     [self setupRemoteCommandsOnce];
     self.sessionToken++;
     self.lastPageSignature = [cleaned substringToIndex:MIN((NSUInteger)80, cleaned.length)];
+    [self.visitedPageSignatures addObject:self.lastPageSignature];
     self.currentChunk = startIdx;
     self.isPlaying = YES;
     self.isPaused = NO;
@@ -1112,7 +1119,8 @@
                 NSString *cleaned = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
                 if (cleaned.length > 60) {
                     NSString *newSig = [cleaned substringToIndex:MIN((NSUInteger)80, cleaned.length)];
-                    if (![newSig isEqualToString:self.lastPageSignature]) {
+                    if (![newSig isEqualToString:self.lastPageSignature] &&
+                        ![self.visitedPageSignatures containsObject:newSig]) {
                         self.lastSpokenTail = prevTail;
                         [self startTTSWithText:cleaned jumpToSnippet:nil debugInfo:debugInfo];
                         return;
@@ -1476,6 +1484,7 @@
     [self.statusDot.layer removeAnimationForKey:@"pulse"];
     [self.chunks removeAllObjects];
     [self.audioCache removeAllObjects];
+    [self.visitedPageSignatures removeAllObjects];
     [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
     [UIView animateWithDuration:0.22 animations:^{
         self.miniPlayer.alpha = 0.0;
