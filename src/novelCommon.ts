@@ -17,7 +17,13 @@ function normalize09SearchQuery(query: any): any {
                 meta[f.id] = [f.value];
                 if (f.id === 'genre' || f.id === 'genres') meta.genre = f.value;
             }
-        } else if (f.value && typeof f.value === 'object' && !Array.isArray(f.value)) {
+        } else if (Array.isArray(f.value)) {
+            const arr = f.value.map(v => String(v)).filter(Boolean);
+            if (arr.length > 0) {
+                meta[f.id] = arr;
+                if (f.id === 'genre' || f.id === 'genres') meta.genre = arr[0];
+            }
+        } else if (f.value && typeof f.value === 'object') {
             const inc: string[] = [];
             const exc: string[] = [];
             for (const [k, state] of Object.entries(f.value)) {
@@ -26,7 +32,7 @@ function normalize09SearchQuery(query: any): any {
             }
             if (inc.length > 0) {
                 meta[f.id] = inc;
-                if (f.id === 'genres' && inc.length === 1) meta.genre = inc[0];
+                if ((f.id === 'genre' || f.id === 'genres') && !meta.genre) meta.genre = inc[0];
             }
             if (exc.length > 0) meta.exclude = exc;
         }

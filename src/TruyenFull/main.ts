@@ -213,7 +213,12 @@ class TruyenFullExtension {
         if (entry.id === 'adaptations') return { items: ADAPTATIONS.map(([path, title, coverUrl]) => ({
             type: 'simpleCarouselItem' as const, mangaId: path, title, imageUrl: preview(path, coverUrl || ''),
         })) };
-        const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
+        const rawPage = typeof metadata === 'number' ? metadata
+            : typeof metadata === 'string' ? Number(metadata)
+            : (metadata && typeof metadata === 'object' && typeof (metadata as { page?: unknown }).page === 'number')
+                ? (metadata as { page: number }).page
+                : 1;
+        const number = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
         const root = await page(entry.path + (number > 1 ? 'trang-' + number + '/' : ''));
         const isFeatured = entry.id === 'hot';
         const items = cards(root).map(item => isFeatured
@@ -247,8 +252,24 @@ class TruyenFullExtension {
         ];
     }
     async getSearchResults(query: SearchQuery<Record<string, unknown>>, metadata: unknown, sortingOption?: { id: string }): Promise<PagedResults<SearchResultItem>> {
-        const number = typeof metadata === 'number' && metadata > 0 ? Math.floor(metadata) : 1;
-        const genre = typeof query.metadata?.genre === 'string' ? query.metadata.genre : '';
+        const rawPage = typeof metadata === 'number' ? metadata
+            : typeof metadata === 'string' ? Number(metadata)
+            : (metadata && typeof metadata === 'object' && typeof (metadata as { page?: unknown }).page === 'number')
+                ? (metadata as { page: number }).page
+                : 1;
+        const number = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
+        const metaObj = query.metadata as Record<string, unknown> | undefined;
+        let genre = typeof metaObj?.genre === 'string' ? metaObj.genre
+            : Array.isArray(metaObj?.genres) && metaObj.genres.length > 0 ? String(metaObj.genres[0])
+            : '';
+        if (!genre && Array.isArray((query as { filters?: unknown[] }).filters)) {
+            for (const f of (query as { filters: Array<{ id?: string; value?: unknown }> }).filters) {
+                if (f?.id === 'genre' || f?.id === 'genres') {
+                    if (typeof f.value === 'string' && f.value) { genre = f.value; break; }
+                    if (Array.isArray(f.value) && f.value.length > 0) { genre = String(f.value[0]); break; }
+                }
+            }
+        }
         let path: string;
         if (genre && !query.title?.trim()) {
             const fullSuffix = sortingOption?.id === 'full' ? 'hoan/' : '';
