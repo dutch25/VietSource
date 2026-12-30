@@ -1,0 +1,43 @@
+name: Build iOS Dylib
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tweak/**'
+      - '.github/workflows/build-dylib.yml'
+  workflow_dispatch:
+
+jobs:
+  build-dylib:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile VietSourceTools.dylib (arm64)
+        run: |
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -mios-version-min=15.0 \
+            -dynamiclib \
+            -fobjc-arc \
+            -O2 \
+            -install_name @rpath/VietSourceTools.dylib \
+            -framework Foundation \
+            -framework UIKit \
+            -framework WebKit \
+            -framework AVFoundation \
+            tweak/VietSourceTools.m \
+            -o VietSourceTools.dylib
+
+      - name: Verify Mach-O Binary
+        run: |
+          file VietSourceTools.dylib
+          otool -L VietSourceTools.dylib
+
+      - name: Upload VietSourceTools.dylib Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VietSourceTools-dylib
+          path: VietSourceTools.dylib
