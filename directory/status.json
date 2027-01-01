@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-31T08:48:05.080Z",
+  "generatedAt": "2027-01-01T09:01:46.249Z",
   "total": 31,
   "summary": {
-    "online": 15,
+    "online": 16,
     "redirected": 0,
     "cloudflare": 14,
-    "down": 2
+    "down": 1
   },
   "sources": [
     {
@@ -20,7 +20,7 @@
       "finalUrl": "https://allporncomic.com/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 350,
+      "latencyMs": 141,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -35,7 +35,7 @@
       "finalUrl": "https://www.baotangtruyen.vip/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 495,
+      "latencyMs": 404,
       "note": "OK"
     },
     {
@@ -50,7 +50,7 @@
       "finalUrl": "https://batcave.biz/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 212,
+      "latencyMs": 131,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -65,7 +65,7 @@
       "finalUrl": "https://doctruyen3qhub.co/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 223,
+      "latencyMs": 125,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -80,7 +80,7 @@
       "finalUrl": "https://dragonballwiki.net/doctruyen/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 1958,
+      "latencyMs": 2451,
       "note": "OK"
     },
     {
@@ -95,7 +95,7 @@
       "finalUrl": "https://dtv-ebook.com.vn/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 384,
+      "latencyMs": 592,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -110,7 +110,7 @@
       "finalUrl": "https://8muses.io/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 500,
+      "latencyMs": 758,
       "note": "OK"
     },
     {
@@ -125,7 +125,7 @@
       "finalUrl": "https://goctruyentranhvui41.com/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 226,
+      "latencyMs": 517,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -140,7 +140,7 @@
       "finalUrl": "https://hentaifox.com/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 453,
+      "latencyMs": 700,
       "note": "OK"
     },
     {
@@ -155,7 +155,7 @@
       "finalUrl": "https://hentaifox.top/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 129,
+      "latencyMs": 167,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -170,7 +170,7 @@
       "finalUrl": "https://www.hentaivnx.com/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 70,
+      "latencyMs": 93,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -185,7 +185,7 @@
       "finalUrl": "https://hoaphunglieunguyen.com/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 499,
+      "latencyMs": 531,
       "note": "OK"
     },
     {
@@ -200,7 +200,7 @@
       "finalUrl": "https://ilikecomix.com/manga",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 104,
+      "latencyMs": 74,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -215,7 +215,7 @@
       "finalUrl": "https://mimihentai.net/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 110,
+      "latencyMs": 77,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -230,7 +230,7 @@
       "finalUrl": "https://luottruyen16.com/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 114,
+      "latencyMs": 77,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -245,7 +245,7 @@
       "finalUrl": "https://mimihentai.moe/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 84,
+      "latencyMs": 61,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -260,7 +260,7 @@
       "finalUrl": "https://multporn.net/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 212,
+      "latencyMs": 199,
       "note": "OK"
     },
     {
@@ -275,7 +275,7 @@
       "finalUrl": "https://www.gutenberg.org/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 174,
+      "latencyMs": 131,
       "note": "OK"
     },
     {
@@ -290,7 +290,7 @@
       "finalUrl": "https://www.toptruyenzone15.com/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 119,
+      "latencyMs": 97,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -320,7 +320,7 @@
       "finalUrl": "https://truyenfull.live/",
       "status": "cloudflare",
       "httpCode": 200,
-      "latencyMs": 592,
+      "latencyMs": 571,
       "note": "Cloudflare challenge (HTTP 200)"
     },
     {
@@ -335,7 +335,7 @@
       "finalUrl": "https://truyenggvn.com/",
       "status": "cloudflare",
       "httpCode": 403,
-      "latencyMs": 70,
+      "latencyMs": 82,
       "note": "Cloudflare challenge (HTTP 403)"
     },
     {
@@ -350,7 +350,7 @@
       "finalUrl": "https://truyenhh.com/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 858,
+      "latencyMs": 1024,
       "note": "OK"
     },
     {
@@ -365,7 +365,7 @@
       "finalUrl": "https://truyenqqko.com/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 380,
+      "latencyMs": 333,
       "note": "OK"
     },
     {
@@ -377,11 +377,11 @@
       "category": "Manga / Comics",
       "description": "Extension for truyentranhphapbi.blogspot.com",
       "baseUrl": "https://truyentranhphapbi.blogspot.com",
-      "finalUrl": "https://www.google.com/sorry/index?continue=https://truyentranhphapbi.blogspot.com/&q=EgSExCOBGLut2NkGIi3E3UDDIHgtFh1M1YOeiu9E7JhWW4kZg8MRAjZxE0iKGU7V6c0-WBt_AputkTQyAnJSWgFDYNbW-sfwtrLfgQE",
-      "status": "down",
-      "httpCode": 429,
-      "latencyMs": 567,
-      "note": "HTTP 429"
+      "finalUrl": "https://truyentranhphapbi.blogspot.com/",
+      "status": "online",
+      "httpCode": 200,
+      "latencyMs": 150,
+      "note": "OK"
     },
     {
       "id": "TruyenTuoiTho",
@@ -395,7 +395,7 @@
       "finalUrl": "https://truyentuoitho.com/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 1802,
+      "latencyMs": 1763,
       "note": "OK"
     },
     {
@@ -410,7 +410,7 @@
       "finalUrl": "https://truyenyy.online/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 1010,
+      "latencyMs": 1099,
       "note": "OK"
     },
     {
@@ -425,7 +425,7 @@
       "finalUrl": "https://vietmanhwa.org/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 784,
+      "latencyMs": 837,
       "note": "OK"
     },
     {
@@ -440,7 +440,7 @@
       "finalUrl": "https://vinahentai.love/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 798,
+      "latencyMs": 304,
       "note": "OK"
     },
     {
@@ -455,7 +455,7 @@
       "finalUrl": "https://xalosach.com/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 532,
+      "latencyMs": 415,
       "note": "OK"
     },
     {
@@ -470,7 +470,7 @@
       "finalUrl": "https://www.zettruyen6.com/",
       "status": "online",
       "httpCode": 200,
-      "latencyMs": 360,
+      "latencyMs": 362,
       "note": "OK"
     }
   ]
